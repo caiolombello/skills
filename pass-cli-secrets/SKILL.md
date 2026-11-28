@@ -76,22 +76,47 @@ Mark secret-bearing Terraform variables and outputs sensitive, and avoid printin
 
 Proton Pass documents `item create login --from-template <file>` and `--from-template -` for a JSON template on stdin in its [item reference](https://protonpass.github.io/pass-cli/commands/item/); environment injection is covered by the [run reference](https://protonpass.github.io/pass-cli/commands/contents/run/). The template schema has `title`, `username`, `email`, `password`, and `urls`. Prefer the file/stdin template route when importing an externally generated credential; never use `--password <secret>` or `item update --field password=<secret>` because those put the value in argv. Protect temporary plaintext with `umask 077`, keep it outside the project, remove it on exit, and capture the consumer's response privately if it can contain the supplied secret. If these limits are unacceptable, use an approved private UI/API transfer.
 
-For an AWS IAM access-key rotation, see the capture-and-import procedure in [`awscli-workflows`](../awscli-workflows). It redirects the one-time AWS response away from tool output and passes a protected template file to Proton Pass. Do not delete or deactivate an old credential until the replacement is in use and verified.
+Manage AWS secret containers and access policies through [Terraform and Terraform Cloud](../terraform-iac-expert/SKILL.md#aws-changes-and-deployments). Supply or rotate secret values through the approved secret-management workflow. Keep plaintext out of Terraform configurations, plans and state. For workloads that can use role-based credentials, prefer that approach over long-lived IAM keys.
 
-When bootstrapping an existing Proton Pass value into AWS Secrets Manager, use a private temporary file and AWS CLI's documented `file://` input. Use an explicit profile and region and follow [`awscli-workflows`](../awscli-workflows) preflight rules:
+### Import a privately captured IAM access key
+
+When an approved credential workflow delivers a one-time IAM key response as a protected JSON file, import that response without exposing its fields. Run the block in Bash with the path to the protected file as the first argument. Keep the source file private and available until import is verified. Remove it through the approved workflow afterward.
 
 ```bash
 set +x
 set -eu
 umask 077
+response_file="${1:?Provide a protected IAM key response file}"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf -- "$tmpdir"' EXIT
-pass-cli item view --vault-name 'Work' --item-title 'External API prod' --field password > "$tmpdir/secret"
-AWS_PAGER='' aws --profile <profile> --region <region> secretsmanager create-secret \
-  --name <secret-name> --secret-string "file://$tmpdir/secret"
+
+if ! python3 - "$response_file" "$tmpdir/pass-login.json" 2> "$tmpdir/prepare-error.log" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+key = json.loads(Path(sys.argv[1]).read_text())["AccessKey"]
+template = {
+    "title": "IAM <user> access key <rotation-date>",
+    "username": key["AccessKeyId"],
+    "password": key["SecretAccessKey"],
+}
+Path(sys.argv[2]).write_text(json.dumps(template))
+PYTHON
+then
+  printf '%s\n' 'Could not prepare the private import. The source file was preserved.' >&2
+  exit 1
+fi
+
+pass-cli item create login --vault-name '<vault-name>' --from-template "$tmpdir/pass-login.json" \
+  > "$tmpdir/pass-result.json" 2> "$tmpdir/pass-error.log" || {
+    status=$?
+    printf '%s\n' 'Credential import failed. The source file was preserved.' >&2
+    exit "$status"
+  }
 ```
 
-The file is temporary plaintext and may remain recoverable on some storage. If policy prohibits it, use a human-operated secure transfer or a supported API/stream path; do not fall back to putting the value in argv or agent-visible output.
+On failure, reconcile whether Proton Pass created the item before retrying. Keep the old credential active until consumers use the replacement and verification succeeds, subject to the approved containment procedure for a compromised credential.
 
 ## AWS runtime preference
 
@@ -100,7 +125,7 @@ For Lambda, ECS, EKS, EC2, CodeBuild, App Runner, Glue, and other AWS workloads,
 - AWS Secrets Manager for credentials with rotation, structured JSON, and DB/API secrets.
 - SSM Parameter Store SecureString for simple secret configuration.
 
-Use IAM roles, EKS Pod Identity or IRSA as supported so workloads read their own secret. Prefer Secrets Store CSI Driver when the EKS design calls for mounting external secrets. An explicitly approved Kubernetes Secret is a different persisted resource and needs the cluster's access/encryption controls; process substitution does not change that. For Terraform, reference Secrets Manager/SSM using data sources where appropriate and mark outputs/variables sensitive; sensitive display flags do not encrypt state, whose backend and access need protection.
+Use IAM roles, EKS Pod Identity or IRSA as supported so workloads read their own secret. Prefer Secrets Store CSI Driver when the EKS design calls for mounting external secrets. An explicitly approved Kubernetes Secret is a different persisted resource and needs the cluster's access/encryption controls; process substitution does not change that. For Terraform, use secret metadata or references and let the workload retrieve the value. Protect the state backend and access to it. Sensitive display flags alone do not prevent values from being stored.
 
 ## When pass-cli is unavailable
 

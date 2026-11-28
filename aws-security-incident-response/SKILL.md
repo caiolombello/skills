@@ -47,6 +47,9 @@ activity; use [`incident-triage`](../incident-triage) and
 
 Load [`awscli-workflows`](../awscli-workflows) before any AWS CLI use. If a
 credential itself is suspect, do not use that profile even for read-only calls.
+Route AWS infrastructure containment and recovery changes through
+[`terraform-iac-expert`](../terraform-iac-expert). For incident actions outside
+IaC, use the authorized incident procedure and record the action and evidence.
 
 ## Response workflow
 

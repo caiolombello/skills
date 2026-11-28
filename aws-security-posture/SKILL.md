@@ -204,7 +204,7 @@ Lead with:
   target preventive architecture.
 - [`aws-security-incident-response`](../aws-security-incident-response) —
   handles active threats and suspected compromise.
-- [`awscli-workflows`](../awscli-workflows) — governs every AWS CLI read/write.
+- [`awscli-workflows`](../awscli-workflows) — verify AWS identity and collect evidence through read-only commands.
 - [`terraform-iac-expert`](../terraform-iac-expert) — implements approved IaC
   remediation.
 - [`incident-response`](../incident-response) — provides incident command and

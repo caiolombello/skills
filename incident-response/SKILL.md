@@ -234,7 +234,7 @@ If the agent is helping live:
 - **Preserve evidence.** Suggest snapshotting before mitigation steps.
 - **Keep the timeline.** Emit timestamped summaries the user can paste into the channel.
 
-See [`awscli-workflows`](../awscli-workflows) and [`kubectl-workflows`](../kubectl-workflows) for the safety rules that apply to any write in production.
+Use [`awscli-workflows`](../awscli-workflows) for AWS diagnosis and [`terraform-iac-expert`](../terraform-iac-expert) for AWS infrastructure mitigations. Use [`kubectl-workflows`](../kubectl-workflows) for Kubernetes actions.
 
 ## Anti-patterns
 
@@ -260,7 +260,7 @@ See [`awscli-workflows`](../awscli-workflows) and [`kubectl-workflows`](../kubec
 - [`diagnose`](../diagnose) — after stabilization, use `diagnose` to root-cause properly. The regression test from `diagnose` becomes the "add a test" action item.
 - [`observability`](../observability) — if detection took too long, action items come from here (SLI gaps, alert misses, missing dashboards).
 - [`deploy-safety`](../deploy-safety) — "rollback first" is the core mitigation; `deploy-safety` defines what "safe rollback" actually means per deploy.
-- [`awscli-workflows`](../awscli-workflows), [`kubectl-workflows`](../kubectl-workflows) — every write during mitigation follows these safety rules (explicit context, read-before-write).
+- [`awscli-workflows`](../awscli-workflows), [`kubectl-workflows`](../kubectl-workflows) — scope diagnostic and mitigation actions to the verified target.
 - [`git-hygiene`](../git-hygiene) — incident fixes follow Conventional Commits (`fix(incident-YYYY-MM-DD): ...`).
 - [`opsteam-docs`](../opsteam-docs) — renders the final postmortem for client delivery.
 

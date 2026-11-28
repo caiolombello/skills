@@ -171,22 +171,23 @@ Storing `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in secrets is legacy. Use 
 
 ### AWS
 
+This job checks AWS identity through OIDC. For AWS infrastructure and deployments, use the PR and Terraform Cloud workflow in [terraform-iac-expert](../terraform-iac-expert/SKILL.md).
+
 ```yaml
 permissions:
   id-token: write
   contents: read
 
 jobs:
-  deploy:
+  verify-aws-identity:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
         with:
-          role-to-assume: arn:aws:iam::123456789012:role/deploy-prod
+          role-to-assume: arn:aws:iam::123456789012:role/verify-aws-identity
           aws-region: us-east-1
-      - run: aws sts get-caller-identity
-      - run: aws deploy create-deployment ...
+      - run: aws sts get-caller-identity --no-cli-pager
 ```
 
 Role trust policy pattern (conditioned on the repo + ref):
