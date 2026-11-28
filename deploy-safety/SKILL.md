@@ -304,8 +304,8 @@ During bake, do not start another risky deploy on top. One variable at a time.
 - [`observability`](../observability) — the SLI/SLO/burn-rate system gates the canary. Without it, you are rolling dice.
 - [`container-image-hardening`](../container-image-hardening) — supply-chain side of the same problem. Image integrity + digest pinning.
 - [`kubectl-workflows`](../kubectl-workflows) — dry-run-before-apply, explicit `--context`/`--namespace`. Applies to every manifest change in this skill.
-- [`awscli-workflows`](../awscli-workflows) — explicit `--profile`, `--region`; safety around `deploy create-deployment` and friends.
-- [`terraform-iac-expert`](../terraform-iac-expert) — infra-level deploys (ALB, DNS, RDS parameter groups). Plan + apply, tagged with reason.
+- [`awscli-workflows`](../awscli-workflows) — verify AWS deployment state with a known identity and Region.
+- [`terraform-iac-expert`](../terraform-iac-expert) — declare AWS deployments, infrastructure and rollback changes in Terraform. Use a PR, review the workspace plan and apply through Terraform Cloud in every environment.
 - [`github-actions-workflows`](../github-actions-workflows) — CI/CD pipeline patterns that implement this skill.
 - [`pr-workflow`](../pr-workflow) — PR template should include deploy risk + rollback plan.
 

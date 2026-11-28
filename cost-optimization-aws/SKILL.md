@@ -286,8 +286,8 @@ A cost spike is an incident if it would blow the month's budget before month end
 
 ## Interaction with other skills
 
-- [`awscli-workflows`](../awscli-workflows) — the safe-CLI discipline for commands that touch cost assets.
-- [`terraform-iac-expert`](../terraform-iac-expert) — default tags, module defaults for cost-aware resource choices.
+- [`awscli-workflows`](../awscli-workflows) — inventory and verify cost-related resources.
+- [`terraform-iac-expert`](../terraform-iac-expert) — manage AWS infrastructure changes through a Terraform PR and Terraform Cloud. Define cost-aware defaults and tags in modules.
 - [`disaster-recovery`](../disaster-recovery) — cost-cutting must not erode backup / restore capability.
 - [`observability`](../observability) — cost alerts are a kind of SLO; bill anomalies are their own signal.
 - [`incident-response`](../incident-response) — major cost spikes are incidents.

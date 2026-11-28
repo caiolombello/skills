@@ -1,6 +1,6 @@
 ---
 name: spec-first-planning
-description: 'Use when starting a non-trivial or vague feature: write a lightweight spec and ordered tasks before code. Skip one-line fixes, renames, and obvious single-file changes.'
+description: 'Use for non-trivial or vague features and decisions about which module or service should own a responsibility. Write a lightweight spec and ordered tasks before code. Skip one-line fixes, renames, and obvious single-file changes.'
 ---
 <!-- Inspired by addyosmani/agent-skills spec-driven-development + planning-and-task-breakdown (MIT) and awslabs/aidlc-workflows adaptive depth and traceability (MIT-0). See ../CREDITS.md -->
 
@@ -137,6 +137,16 @@ DB schema
   │     └── Validation
   └── Seed data / migrations
 ```
+
+### Decide where a responsibility belongs
+
+When a change crosses module or service boundaries, trace current callers, business rules, write paths and transaction boundaries. Identify who owns the data and invariants and which changes already require coordination. Judge maintainability by how easily a future change can be understood, made in one place, tested and released.
+
+- **Current service.** Keep the responsibility in a cohesive internal module when it shares data invariants, transactions, ownership or a release lifecycle with the current service. Give the module an explicit interface and keep the business rule in one place.
+- **Existing service.** Move the responsibility when another service already owns the capability and its data and can meet the contract, availability and capacity needs of the new callers. Use its supported interface and verify consumer compatibility before moving traffic or writes.
+- **New service.** Extract a service when a cohesive capability has clear data and operational ownership and a concrete need for independent scaling, deployment, security isolation or failure isolation. Check that the benefit covers remote calls, latency and partial failures, data consistency, on-call and deployment overhead. Prefer an internal module when coupling would still force coordinated releases or routine writes to another service's data.
+
+For a material move, name the owner and source of truth, verify real consumers and contract compatibility, and plan migration, cutover, rollback and observability.
 
 ### Approach document
 

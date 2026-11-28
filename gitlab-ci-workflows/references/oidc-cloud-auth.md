@@ -6,6 +6,8 @@ This reference contains the detailed recipe linked from [`SKILL.md`](../SKILL.md
 
 ### AWS
 
+This job checks AWS identity through OIDC. For AWS infrastructure and deployments, use the PR and Terraform Cloud workflow in [terraform-iac-expert](../../terraform-iac-expert/SKILL.md).
+
 ```yaml
 .aws-oidc: &aws-oidc
   id_tokens:
@@ -22,15 +24,13 @@ This reference contains the detailed recipe linked from [`SKILL.md`](../SKILL.md
     - export AWS_SECRET_ACCESS_KEY=$(echo "$STS" | jq -r .SecretAccessKey)
     - export AWS_SESSION_TOKEN=$(echo "$STS" | jq -r .SessionToken)
 
-deploy:prod:
+verify:aws-identity:
   <<: *aws-oidc
   variables:
-    AWS_ROLE_ARN: arn:aws:iam::123456789012:role/gitlab-deploy-prod
+    AWS_ROLE_ARN: arn:aws:iam::123456789012:role/gitlab-verify-aws-identity
     AWS_DEFAULT_REGION: us-east-1
   script:
-    - aws sts get-caller-identity
-    - aws deploy create-deployment ...
-  environment: production
+    - aws sts get-caller-identity --no-cli-pager
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual

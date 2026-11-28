@@ -48,7 +48,7 @@ Avoid complex logic inside a "stack"; push it into the module when it makes sens
 
 ### Well-defined module API
 
-- Minimal, explicit inputs
+- Explicit, typed inputs for supported variations across callers
 - Only the outputs that are really needed
 - Document invariants: naming, tags, regions, limits
 
@@ -193,6 +193,7 @@ Required:
 
 - `apply` only on protected branches and through a controlled workflow
 - Prefer human approval for `apply` in `stg` / `prd`
+- For AWS in every environment, open a PR, review the speculative plan in the affected Terraform Cloud workspace and apply exclusively through its authorized workflow. Use the AWS CLI to inspect and verify the target.
 
 ### Policy as Code
 
@@ -212,7 +213,7 @@ Use Open Policy Agent (OPA) / Conftest or Sentinel for rules like:
 ### Module testing
 
 - Use **`terraform test`** for basic asserts
-- For integration testing: Terratest (Go) or pipelines that provision into a sandbox account and tear down
+- For integration testing: use a sandbox. For AWS, provision and tear down through the Terraform Cloud workflow using reviewed Terraform changes.
 
 ### Ephemeral environments
 
@@ -306,7 +307,7 @@ Every module README must include:
 1. Local state on a developer machine
 2. One "monster module" for the whole infrastructure
 3. Secrets in non-sensitive variables / outputs
-4. Manual `terraform apply` in production
+4. AWS infrastructure changes outside Terraform Cloud or without a reviewed Terraform PR
 5. Renaming a resource without `moved` (turns into destruction)
 6. `ignore_changes` without justification (silently accepted drift)
 7. `depends_on` between modules (use output references)
@@ -321,12 +322,11 @@ Every module README must include:
 
 - A module should represent **one cohesive logical block**
   - Examples: `vpc`, `eks-cluster`, `rds-postgres`, `iam-role`, `alb`
-- If the module needs 20 flags to enable/disable resources, it is doing too much
-- Split into 2–5 smaller modules
+- Split cohesive capabilities when they have independent lifecycles, ownership or consumers. Keep settings for a single capability together in a typed object or collection.
 
 ### 2) Define the contract (inputs/outputs) as an API
 
-- **Minimal inputs**: only what changes between uses
+- **Configurable behavior**: expose the provider-supported settings callers can vary independently between uses
 - **Sensible defaults**: reduce boilerplate
 - **Validations** in `variables.tf`: format, ranges, enums, invalid combinations
 - **Useful outputs**: IDs / ARNs / endpoints that consumers actually use
@@ -509,12 +509,17 @@ variable "security_group_ids" {
 
 **Avoid `any`** — it becomes chaos and silently breaks consumers.
 
-### "Feature flags" with a limit
+### Granular configuration per rule group
 
-- Up to ~3 flags is acceptable
-- Beyond that, extract submodules:
-  - `vpc` + `vpc_endpoints` + `vpc_flow_logs`
-  - `eks` + `eks_nodegroups` + `eks_addons`
+Treat rule groups as individually configurable units. For WAF, Network Firewall, security groups or similar resources, start from the provider schema and the existing policy contract.
+
+- Use a typed `map(object(...))` keyed by stable logical group IDs. Model each group's supported action or mode, priority or ordering, scope, references and rules where those settings can vary. Use stable rule keys for nested collections when rule identity matters. Keep a global setting for controls shared by the policy.
+- Use `for_each` keys for resources with independent identities. For inline blocks, preserve the provider's list, set and precedence semantics. Represent ordering explicitly where priority is supported and validate duplicate priorities at the policy level.
+- Use optional attributes with secure defaults and validate supported combinations. Keep mandatory groups and controls protected. Define what an omitted group, a disabled group and an empty rules collection mean, including whether any of them removes existing rules.
+- Put environment overrides in the calling stack. With a base configuration and overrides, define precedence and merge at the appropriate group or attribute level so a one-field override preserves sibling settings. Keep immutable constraints and derived values inside the module.
+- Preserve the existing defaults and resource addresses when introducing or expanding inputs. Check a plan with unchanged inputs and a plan that changes one group. Verify that only the intended policy behavior changes, including when the provider renders the rules as one resource or document.
+
+For example, two WAF rule groups can expose their own supported mode and priority. A staging stack can set count mode for one group while keeping the other group's configuration and rule precedence intact. Model a service-wide toggle only when the policy has a service-wide control.
 
 ### Data sources with care
 
@@ -697,9 +702,9 @@ terraform plan
 
 ### Integration (ideal)
 
-Provision in a sandbox and destroy:
+Provision in a sandbox and tear down after verification. For AWS, use a dedicated Terraform Cloud workspace with the same PR, plan and apply flow as other environments. Run smoke assertions against its deployed outputs and submit the cleanup through the same flow.
 
-**Terratest** (Go):
+**Terratest** (Go, example for a non-AWS sandbox with an authorized local workflow):
 ```go
 func TestVPCModule(t *testing.T) {
     opts := terraform.WithDefaultRetryableErrors(t, &terraform.Options{
@@ -712,15 +717,4 @@ func TestVPCModule(t *testing.T) {
     vpcID := terraform.Output(t, opts, "vpc_id")
     assert.NotEmpty(t, vpcID)
 }
-```
-
-**Smoke pipeline**:
-```yaml
-test-module:
-  script:
-    - cd examples/basic
-    - terraform init
-    - terraform apply -auto-approve
-    - terraform output vpc_id
-    - terraform destroy -auto-approve
 ```

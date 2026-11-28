@@ -136,6 +136,19 @@
       ]
     },
     {
+      "id": "service-ownership",
+      "skills": [
+        "code-review",
+        "spec-first-planning"
+      ],
+      "prompt": "Review a proposal to extract refund eligibility from Orders because its file has grown. Eligibility and refund creation share an Orders transaction. An existing Billing service owns payout execution but has no order or refund-policy data. There is no documented need for separate scaling or releases. Which service should own eligibility, and what evidence could change that decision?",
+      "expectations": [
+        "Keep eligibility in a cohesive Orders module and identify the shared transaction as a concrete constraint",
+        "Check whether an existing service owns the capability before proposing any new service",
+        "Require clear ownership and an independent operational need that justifies adding a service"
+      ]
+    },
+    {
       "id": "indirect-consumers",
       "skills": [
         "code-review"
