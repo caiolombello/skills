@@ -1,6 +1,6 @@
 ---
 name: pass-cli-secrets
-description: Use when the user needs a password, token, or credential, or generated code/IaC/CI/env will hold a secret. Prefer pass-cli for local creds and AWS SM/SSM for workloads; never echo or commit secrets.
+description: Use when the user needs a password, token, or credential, generated code/IaC/CI/env will hold a secret, or a repo uses varlock/.env.schema. Prefer pass-cli for local creds (varlock optional per project) and AWS SM/SSM for workloads; never echo or commit secrets.
 ---
 # pass-cli (Proton Pass CLI) — single source of secrets
 
@@ -118,6 +118,46 @@ pass-cli item create login --vault-name '<vault-name>' --from-template "$tmpdir/
 
 On failure, reconcile whether Proton Pass created the item before retrying. Keep the old credential active until consumers use the replacement and verification succeeds, subject to the approved containment procedure for a compromised credential.
 
+## varlock: optional project layer over pass-cli
+
+[varlock](https://varlock.dev) adds a committed `.env.schema` (names, types, `@sensitive`, docs, no values) on top of Proton Pass. Its [Proton Pass plugin](https://varlock.dev/plugins/proton-pass/) shells out to `pass-cli item view` with the same `pass://vault/item/field` references, so Proton Pass stays the store. It complements `pass-cli run`; it does not replace it.
+
+Use it when:
+
+- The repository already has `.env.schema` or varlock config. Follow it instead of ad hoc `pass-cli run` wrappers.
+- An application repository needs several env vars across environments and the user approves adopting varlock there.
+- The user wants a leak gate: `varlock scan --staged` exits `1` when a resolved `@sensitive` value appears in staged files.
+
+Do not use it for one-off CLI commands (`pass-cli run` is enough), AWS workloads (Secrets Manager/SSM through IAM), Terraform, or Kubernetes secrets. Do not add varlock to a repository, `package.json`, or git hooks without the user's approval.
+
+Minimal schema backed by Proton Pass, reusing the existing `pass-cli` session. The standalone binary requires an exact plugin version; check the current release before pinning:
+
+```bash
+# .env.schema (committed)
+# @plugin(@varlock/proton-pass-plugin@<x.y.z>)
+# @initProtonPass()
+# ---
+# @sensitive @required
+GITLAB_TOKEN=protonPass(pass://Work/GitLab/token)
+# @type=enum(development, staging, production)
+APP_ENV=development
+```
+
+Agent-safe commands:
+
+- `varlock load --agent`: validates config and prints JSON with `@sensitive` values redacted.
+- `varlock run -- <command>`: injects resolved vars. When stdout/stderr is piped, as in agent tools, varlock redacts `@sensitive` values; a TTY passes through unredacted. Redaction matches the resolved values only, so encoded, split, or transformed values can still leak. Treat it as a second layer, never as permission to print a secret.
+- `varlock scan --staged` or `varlock scan <build-dir>`: leak check with exit code.
+
+Never run through an agent tool: `varlock load --format json|env|shell|json-full` without `--agent`, `varlock printenv`, `eval "$(varlock load --format shell)"`, `--no-redact-stdout`, or `--include-internal`. These print or expose resolved values.
+
+Operational limits:
+
+- Telemetry is on by default. Disable it before use with `varlock telemetry disable`, `DO_NOT_TRACK=1`, or `VARLOCK_TELEMETRY_DISABLED=true`.
+- Install from the Homebrew tap or a GitHub release and verify the artifact when a checksum is published. Do not pipe the install script to `sh` without the user's approval.
+- Locally, reuse the `pass-cli login` session. Do not store Proton Pass password or TOTP in `.env.local`. For CI, use a Proton Pass personal access token with a short expiration, held in the CI secret store.
+- The credential proxy (`varlock proxy run`) is an early preview, runs as the same user as the agent, and is not a security boundary without an OS sandbox. Use it only when the user asks.
+
 ## AWS runtime preference
 
 For Lambda, ECS, EKS, EC2, CodeBuild, App Runner, Glue, and other AWS workloads, the canonical runtime source is:
@@ -137,3 +177,4 @@ If `pass-cli` fails (for example, an expired session), stop and tell the user. D
 - [ ] Is a secret retrieval command being run alone through an agent tool? Do not run it.
 - [ ] Is a consumer's stdin/environment/file interface documented? Verify before writing the example.
 - [ ] Was a new secret generated? Offer to store it in Proton Pass.
+- [ ] Is varlock in use? Only `load --agent`, `run`, and `scan` go through agent tools; telemetry is disabled.
