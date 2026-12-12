@@ -41,7 +41,7 @@ Good runbooks halve MTTR. Bad runbooks (or none) are why the same incident recur
 
 Keep every runbook in the same shape. Predictability is the whole point — on-call should never have to figure out *where the mitigation steps live*.
 
-```markdown
+````markdown
 # Runbook: <Alert name or symptom, exact match to the alert rule>
 
 - **Owner**: <team / channel>
@@ -81,25 +81,34 @@ Record the verified environment/account/cluster, applicable incident authority, 
 ```bash
 # Verify there was a recent deploy
 argocd --server <verified-argocd-server> app get <verified-app-name> -o json | jq '{destination: .spec.destination, startedAt: .status.operationState.startedAt}'
-# If < 30 min ago and symptom started around then:
-argocd --server <verified-argocd-server> app rollback <verified-app-name> <previous-revision>
+argocd --server <verified-argocd-server> app history <verified-app-name>     # note the previous deployment ID
+# If < 30 min ago and symptom started around then, argocd refuses rollback while auto-sync is on:
+argocd --server <verified-argocd-server> app set <verified-app-name> --sync-policy none
+argocd --server <verified-argocd-server> app rollback <verified-app-name> <history-id>
 ```
+
+Auto-sync was disabled by the step above. After the incident, fix the cause in git and re-enable the sync policy (record it in the timeline); do not leave the app drifted from git. If the app must keep auto-sync, revert the commit in git instead.
 
 **Verify**: 5xx rate returns to baseline within 5 min. Dashboard: <URL>.
 
-### 3.2 Shed load
+### 3.2 Add capacity
 
 ```bash
-kubectl --context <verified-cluster-context> --namespace <verified-namespace> patch deployment <verified-deployment> -p '{"spec":{"replicas":12}}'
+# With an HPA, raise its floor; patching Deployment replicas would be overridden
+kubectl --context <verified-cluster-context> --namespace <verified-namespace> patch hpa <verified-hpa> -p '{"spec":{"minReplicas":12}}'
+# Without an HPA:
+kubectl --context <verified-cluster-context> --namespace <verified-namespace> scale deployment <verified-deployment> --replicas=12
 ```
+
+Shedding load (rejecting non-critical traffic) is an application-level lever; document the exact flag or route for your service here.
 
 **Verify**: query `kubectl --context <verified-cluster-context> --namespace <verified-namespace> get pods -l app=<verified-service>` and the relevant latency signal. Use a bounded watch only if the current host permits it; an indefinite watch is not a verification result.
 
 ### 3.3 Enable circuit-breaker feature flag
 
 ```bash
-# If downstream X is the source:
-unleash-cli toggle-on circuit-breaker-X --env prod
+# If downstream X is the source (use your feature-flag tool's real command):
+<flag-cli> disable <flag-for-downstream-X> --env <verified-env>
 ```
 
 **Verify**: 5xx rate drops within 2 min of flip.
@@ -123,7 +132,7 @@ unleash-cli toggle-on circuit-breaker-X --env prod
 ## 6. Resolve
 
 - [ ] Primary symptom gone, confirmed against the alert's SLI.
-- [ ] Monitoring stable for one SLO window.
+- [ ] Monitoring stable for the period agreed with the incident commander.
 - [ ] Incident channel updated with "Resolved".
 - [ ] Postmortem scheduled if SEV-1 or SEV-2.
 
@@ -136,7 +145,9 @@ unleash-cli toggle-on circuit-breaker-X --env prod
 
 - YYYY-MM-DD — Used in [incident XYZ]. Mitigation 3.1 worked.
 - YYYY-MM-DD — Step 3.3 added after [postmortem].
-```
+````
+
+The template is wrapped in a four-backtick fence because it contains inner triple-backtick blocks. Keep the longer outer fence when copying it.
 
 ## Authoring rules
 
@@ -230,7 +241,7 @@ If the agent is helping write a runbook:
 - Ask the owner: "What is the exact alert name? What has historically fixed this?"
 - Pull the most recent incident postmortems that matched this alert — paste the mitigation steps.
 - Produce the template filled in; mark every verify step with `# VERIFY: …` so the owner can confirm or correct.
-- Never invent cloud / kubectl commands. If unsure, ask the owner or leave `<FILL IN>` so a human fills it with the real command.
+- Never invent cloud / kubectl / feature-flag commands. If unsure, ask the owner or leave `<FILL IN>` so a human fills it with the real command.
 
 ## Anti-patterns
 

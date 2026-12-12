@@ -1,6 +1,6 @@
 ---
 name: karpenter-workflows
-description: Safely design, install, tune, and troubleshoot Karpenter for Kubernetes node provisioning. Use WHENEVER the user mentions Karpenter, NodePools, NodeClaims, NodeClasses, EC2NodeClass, consolidation, drift, disruption budgets, capacity types, spot/on-demand/reserved, pending pods caused by node supply, or replacing/upgrading cluster autoscaling on Kubernetes. Core guidance is provider-agnostic, with AWS-specific detail for EKS because that is the most common production setup.
+description: Use when designing, installing, tuning or troubleshooting Karpenter NodePools and EC2NodeClass, including consolidation, drift, disruption budgets, spot vs on-demand, and pending pods caused by node supply. Not for generic pod scheduling.
 ---
 
 # Karpenter Workflows
@@ -183,7 +183,7 @@ spec:
     - tags:
         karpenter.sh/discovery: my-cluster
   amiSelectorTerms:
-    - alias: al2023@v20240807
+    - alias: al2023@v<release-date>   # pin a released AMI alias in production; `@latest` only in non-prod
   blockDeviceMappings:
     - deviceName: /dev/xvda
       ebs:
@@ -257,16 +257,17 @@ This is a deploy event. Gate it with business-aware disruption budgets.
 
 ### Expiration
 
-`expireAfter` is useful for hygiene, AMI freshness, and reducing node snowflakes. But it creates routine disruption. Pair it with:
+`expireAfter` is useful for hygiene, AMI freshness, and reducing node snowflakes. But expiration is forceful and is not gated by disruption budgets, so it creates routine disruption. Pair it with:
 
-- graceful termination
-- correct PDBs
-- disruption budgets
-- realistic maintenance windows
+- `terminationGracePeriod` to bound how long draining can block
+- correct PDBs and graceful pod shutdown
+- a value long enough that expirations do not cluster in business hours
+
+For spot on AWS, also configure the interruption queue (SQS, `settings.interruptionQueue` in the Helm chart) so Karpenter handles interruption notices. On older versions, `reserved` capacity may require a feature gate; check the installed version's docs.
 
 ## Triage: pending pods
 
-Use this order:
+Use this order (replace `<ctx>`, `<ns>` and `<karpenter-ns>`; see [`kubectl-workflows`](../kubectl-workflows)):
 
 1. Inspect the pending pod:
    - requests/limits
@@ -278,6 +279,14 @@ Use this order:
 3. Check NodeClass readiness / provider readiness.
 4. Check Karpenter controller logs / events.
 5. Check whether pool limits or budgets are blocking new capacity.
+
+```bash
+kubectl --context <ctx> get nodepools,nodeclaims,ec2nodeclasses
+kubectl --context <ctx> describe nodepool <pool>
+kubectl --context <ctx> describe nodeclaim <name>
+kubectl --context <ctx> --namespace <ns> describe pod <pod>      # scheduling events
+kubectl --context <ctx> --namespace <karpenter-ns> logs -l app.kubernetes.io/name=karpenter --tail=200
+```
 
 Common causes:
 
@@ -317,11 +326,15 @@ If churn is hurting availability, prefer slowing consolidation before tightening
 
 After changing a NodePool or NodeClass, verify:
 
-- Karpenter controller healthy
-- resource status conditions (`Ready`, provider-specific readiness)
+- Karpenter and provider versions were verified from docs/manifests
+- NodePool vs NodeClass responsibilities are cleanly separated
+- workload scheduling constraints were checked before blaming provisioning
+- Karpenter controller healthy (`kubectl --context <ctx> --namespace <karpenter-ns> get pods`)
+- resource status conditions (`Ready`, provider-specific readiness) via `kubectl --context <ctx> get nodepools,ec2nodeclasses`
 - a representative pending pod can now schedule
 - consolidation/drift behavior matches expectation
 - no unexpected node churn during the observation window
+- capacity strategy (spot/on-demand/reserved) matches workload tolerance
 - cost/availability tradeoff is explicitly stated
 
 ## Anti-patterns
@@ -341,12 +354,3 @@ After changing a NodePool or NodeClass, verify:
 - [`deploy-safety`](../deploy-safety) — rollout/rollback thinking for drift and node replacement
 - [`observability`](../observability) — what to watch during pool changes
 - [`awscli-workflows`](../awscli-workflows) — AWS-side verification when on EKS
-
-## Verification checklist
-
-- [ ] Karpenter and provider versions were verified from docs/manifests.
-- [ ] NodePool vs NodeClass responsibilities are cleanly separated.
-- [ ] Workload scheduling constraints were checked before blaming provisioning.
-- [ ] Disruption settings were treated as production policy.
-- [ ] Capacity strategy (spot/on-demand/reserved) matches workload tolerance.
-- [ ] Verification covers both scheduling success and unintended churn/cost effects.

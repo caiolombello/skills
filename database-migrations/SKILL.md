@@ -58,7 +58,7 @@ CREATE INDEX CONCURRENTLY idx_users_email_normalized
 ```
 
 Rules:
-- New structure must be **NULLable** or have a constant default (constant, *not* a function like `NOW()`, which locks on MySQL / old Postgres).
+- New structure must be **NULLable** or have a non-volatile default. Postgres 11+ stores non-volatile defaults (constants, `now()`) in metadata with no rewrite; a **volatile** default (`random()`, `clock_timestamp()`, `gen_random_uuid()`) rewrites the whole table. Old Postgres and some MySQL versions rewrite for any default.
 - New indexes with `CONCURRENTLY` (Postgres) or `ALGORITHM=INPLACE, LOCK=NONE` (MySQL 5.6+).
 - New constraints with `NOT VALID` first, `VALIDATE` later (Postgres):
   ```sql
@@ -67,7 +67,7 @@ Rules:
   -- Later, when traffic allows:
   ALTER TABLE orders VALIDATE CONSTRAINT fk_user;
   ```
-- **Do not** use `NOT NULL` or `DEFAULT <expensive>` on new columns against a big table. Add NULLable, backfill, then add NOT NULL with a validation step.
+- **Do not** use `NOT NULL` without a default, or a volatile `DEFAULT`, on new columns against a big table. Add NULLable, backfill, then add NOT NULL with a validation step (see the lock table below).
 
 ### 2. MIGRATE — dual code
 
@@ -101,9 +101,9 @@ BEGIN
      );
     GET DIAGNOSTICS updated = ROW_COUNT;
     EXIT WHEN updated = 0;
-    PERFORM pg_sleep(0.2);           -- throttle
+    COMMIT;                          -- release row locks before sleeping
     RAISE NOTICE 'batch committed: %', updated;
-    COMMIT;
+    PERFORM pg_sleep(0.2);           -- throttle
   END LOOP;
 END $$;
 ```
@@ -169,7 +169,7 @@ If the migration framework supports it, set a global timeout for every migration
 | `ADD COLUMN NULL no default` | `AccessExclusive`, brief | Yes (modern PG) |
 | `ADD COLUMN NOT NULL DEFAULT const` (PG 11+) | `AccessExclusive`, brief | Yes (modern PG) |
 | `ADD COLUMN NOT NULL` without default | Full rewrite, long lock | **No** |
-| `ALTER COLUMN ... SET NOT NULL` | Full table scan | **No** — use `ADD CONSTRAINT CHECK ... NOT VALID` + `VALIDATE` |
+| `ALTER COLUMN ... SET NOT NULL` | Full table scan | **No** — add `CHECK (col IS NOT NULL) NOT VALID`, `VALIDATE` it, then `SET NOT NULL` (PG 12+ skips the scan because the valid CHECK proves it), then drop the CHECK |
 | `ALTER COLUMN ... TYPE` (narrowing / changing) | Full rewrite | **No** |
 | `CREATE INDEX` (without `CONCURRENTLY`) | Blocks writes | **No** — always `CONCURRENTLY` |
 | `CREATE INDEX CONCURRENTLY` | Non-blocking | Yes, but slower |
@@ -185,7 +185,7 @@ If the lock timeout fails, the migration framework should retry (with backoff) a
 
 ## Transactional DDL
 
-Postgres wraps DDL in a transaction by default, which is a gift: if one statement fails, nothing applied. Use it.
+Postgres DDL is transactional: inside an explicit `BEGIN ... COMMIT` (or a migrator that wraps each migration in a transaction), if one statement fails nothing is applied. Use it.
 
 ```sql
 BEGIN;
@@ -232,17 +232,6 @@ ALTER TABLE users DROP COLUMN IF EXISTS email_normalized;
 
 Each file is small, single-purpose, reviewable.
 
-### Review checklist for a migration PR
-
-- [ ] Lock timeout is set.
-- [ ] No `NOT NULL` / expensive default on `ADD COLUMN` without a backfill step.
-- [ ] `CREATE INDEX` uses `CONCURRENTLY` (Postgres) / appropriate online DDL (MySQL).
-- [ ] Constraints added with `NOT VALID` + later `VALIDATE` when on hot tables.
-- [ ] `DROP` of anything is guarded by a deprecation / rename-first step.
-- [ ] `down` exists or is explicitly `-- irreversible: <reason>`.
-- [ ] Backfill is batched, throttled, resumable, idempotent.
-- [ ] Migration is in its own commit, separate from the app change (see [`incremental-implementation`](../incremental-implementation)).
-
 ## Testing migrations
 
 Do not test migrations only against an empty dev DB. Minimum:
@@ -259,31 +248,7 @@ Tools:
 
 ## Framework-specific notes
 
-### Postgres + Alembic
-
-- `op.add_column('users', Column('email_norm', Text))` — fine.
-- `op.create_index('idx_users_email_norm', 'users', ['email_norm'], postgresql_concurrently=True)` — **set `@migration.run_concurrently()`** or Alembic wraps it in a transaction and fails.
-- For mixed transactional + non-transactional DDL, split into two migrations.
-
-### Rails / ActiveRecord
-
-- `add_column :users, :email_norm, :text, null: true` — fine.
-- `add_index :users, :email_norm, algorithm: :concurrently` — set `disable_ddl_transaction!` at the top of the migration.
-- Use the [`strong_migrations`](https://github.com/ankane/strong_migrations) gem to lint destructive migrations at CI time.
-
-### Prisma Migrate
-
-- Prisma generates SQL but does not know about online DDL. Audit generated files; rewrite when needed.
-- `prisma migrate deploy` runs pending migrations in order; wrap in a K8s Job for production.
-
-### golang-migrate
-
-- Plain SQL files; full control. Use separate files for transactional and non-transactional steps.
-- `migrate -path ./migrations -database $DATABASE_URL up 1` applies exactly one.
-
-### Liquibase / Flyway
-
-- Rich plugin ecosystems for many DBs. For destructive changes, Flyway's `repair` / Liquibase's `rollback` must be tested before relying on them.
+Read [references/frameworks.md](references/frameworks.md) when the migration runs through Alembic, Rails, Prisma, golang-migrate, Liquibase or Flyway (non-transactional DDL, concurrent indexes, linters).
 
 ## Rollback playbook
 
@@ -307,7 +272,7 @@ This becomes an [incident-response](../incident-response) event.
 
 Triage:
 1. **Is it locking production?** `pg_stat_activity` (Postgres) / `SHOW PROCESSLIST` (MySQL) — find long-running DDL.
-2. **Is it safe to kill?** If inside a transaction, `SELECT pg_cancel_backend(<pid>)` rolls back cleanly. For non-transactional DDL, the DB will handle state (with caveats).
+2. **Is it safe to kill?** If inside a transaction, `SELECT pg_cancel_backend(<pid>)` rolls back cleanly. A cancelled or failed `CREATE INDEX CONCURRENTLY` leaves an **INVALID** index that still adds write overhead: find it (`\d <table>` or `pg_index.indisvalid = false`), then `DROP INDEX CONCURRENTLY <name>` and retry, or `REINDEX INDEX CONCURRENTLY <name>`. For other non-transactional DDL, check the resulting state before retrying.
 3. **Is replica lag out of control?** Pause the migration, let replicas catch up, resume with smaller batches.
 4. **Communicate**. This is an incident if users are hit.
 
@@ -327,7 +292,7 @@ Deletion under GDPR / LGPD / CCPA often runs as a migration-shaped job. Rules:
 
 | Anti-pattern | Why it hurts |
 |--------------|-------------|
-| `ALTER TABLE ... ADD COLUMN NOT NULL DEFAULT now()` on large table | Full rewrite under `AccessExclusive` lock |
+| `ALTER TABLE ... ADD COLUMN ... DEFAULT <volatile fn>` (e.g. `clock_timestamp()`, `random()`) on large table | Full rewrite under `AccessExclusive` lock (a constant or `now()` default is metadata-only on PG 11+) |
 | `CREATE INDEX` without `CONCURRENTLY` | Writes block for the duration of the scan |
 | `ALTER COLUMN ... TYPE` to narrow (e.g. TEXT → VARCHAR(100)) | Full rewrite; any row over the limit aborts |
 | Adding FK on a hot table without `NOT VALID` | Full scan under lock |
@@ -358,6 +323,10 @@ Before merging a migration PR:
 
 - [ ] Lock timeout is set.
 - [ ] No destructive DDL on a hot table without a workaround (`CONCURRENTLY`, `NOT VALID`, expand/contract).
+- [ ] No `NOT NULL` without default, or volatile default, on `ADD COLUMN` without a backfill step.
+- [ ] Constraints added with `NOT VALID` + later `VALIDATE` when on hot tables.
+- [ ] `DROP` of anything is guarded by a deprecation / rename-first step.
+- [ ] Migration is in its own commit, separate from the app change (see [`incremental-implementation`](../incremental-implementation)).
 - [ ] Backfill batched, throttled, resumable, idempotent.
 - [ ] `down` migration exists or is marked irreversible with rationale.
 - [ ] Expand / migrate / backfill / cutover / contract split into separate PRs when the change is non-trivial.

@@ -45,6 +45,8 @@ Determine:
 
 ### 3. Choose Tools
 
+This step assumes Grafana MCP and Kubernetes MCP are installed; they are tooling-specific. Without them, use the equivalent CLI or dashboards, and follow [`kubectl-workflows`](../kubectl-workflows) and [`awscli-workflows`](../awscli-workflows) for context and profile rules. Adjust the label selector to your workload's labels.
+
 #### Grafana MCP
 
 Use Grafana MCP to:
@@ -76,9 +78,9 @@ Useful scoped starting points (replace placeholders with the alert's verified ta
 
 ```bash
 kubectl config current-context
-kubectl --context <cluster-context> get pods --namespace <namespace> -l app=<service>
+kubectl --context <cluster-context> get pods --namespace <namespace> -l app.kubernetes.io/name=<service>
 kubectl --context <cluster-context> get events --namespace <namespace> --sort-by=.lastTimestamp
-kubectl --context <cluster-context> top pods --namespace <namespace> -l app=<service>
+kubectl --context <cluster-context> top pods --namespace <namespace> -l app.kubernetes.io/name=<service>
 ```
 
 Do not begin with `-A` or another broad listing. Expand to additional namespaces or all namespaces only when the incident scope and authority include them, and state why the narrower target did not answer the question.

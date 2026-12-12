@@ -1,6 +1,6 @@
 ---
 name: kubectl-workflows
-description: Use whenever running kubectl against a cluster. Require explicit --context and --namespace, dry-run before apply, and safe delete/exec.
+description: Use when running kubectl against a cluster. Require explicit --context and --namespace, dry-run before apply, and confirmation for delete, exec and debug. Not for Helm releases.
 ---
 # kubectl-workflows
 
@@ -14,7 +14,7 @@ Baseline for using `kubectl` from an agent session. Most mistakes come from wron
 4. **Never apply YAML you have not read.** Open and inspect every manifest first.
 5. **Never `kubectl delete` without confirmation** — see destructive list below.
 6. **Never edit in-place with `kubectl edit`** in an agent context. It opens an interactive editor and stalls.
-7. **Never exec into production pods without explicit user approval.** `kubectl exec` bypasses audit trails available in CI.
+7. **Never exec into production pods without explicit user approval.** `kubectl exec` changes nothing in git and is not reviewed like a pipeline change, so approval must come from the user (API-server audit logs record it where enabled).
 8. **Always prefer server-side dry-run** before `apply`.
 9. **Never `port-forward` or `proxy` without telling the user the port is being exposed locally.**
 10. **Never export / `get -o yaml` a Secret** unless the user asked to see decoded values. Even base64 output can land in the agent context.
@@ -188,7 +188,7 @@ Ask the user before any of these, naming context + namespace + resource:
 - `kubectl drain <node>` / `cordon <node>`
 - `kubectl scale --replicas=0`
 - `kubectl cp` **from** a production pod (exfiltrates data; check what is being copied)
-- `kubectl exec` in production pods (write confirmation, even for `--rm` interactive debug)
+- `kubectl exec` and `kubectl debug` in production pods (write confirmation, even for `--rm` interactive debug)
 - `kubectl port-forward` / `proxy` (exposes cluster-internal services locally)
 - `kubectl rollout undo` / `restart` in production
 - `kubectl apply` of a manifest that creates ClusterRole / ClusterRoleBinding / Namespace / CRD in production
@@ -222,14 +222,8 @@ Never use `--all` on writes (`delete --all`, `apply --all`) without explicit use
 
 - `kubectl get secret <name> -o yaml` exposes base64 values to the agent context. Avoid unless needed.
 - `kubectl get secret <name> -o jsonpath='{.data.<key>}' | base64 -d` decodes on purpose — handle as if it were plaintext from the start.
-- Never `kubectl create secret --from-literal=KEY=<value>` with a real secret as argv. It lands in shell history and in the pod metadata as a managed field. Use:
-  ```bash
-  kubectl create secret generic <name> \
-    --from-file=KEY=<(pass-cli item view --field password --item-title 'X') \
-    --dry-run=client -o yaml | kubectl apply -f -
-  ```
-  (See the `pass-cli-secrets` skill.)
-- Prefer External Secrets / Secrets Store CSI Driver / SOPS-sealed secrets over manually-created `Secret` objects.
+- Never pass a real secret as an argument (`kubectl create secret --from-literal=KEY=<value>`): it lands in shell history and the process list. Creating the Secret with `kubectl create secret` also persists the value in the cluster API, so it is not an agent-blind path whatever the source of the value.
+- Prefer External Secrets / Secrets Store CSI Driver / SOPS-sealed secrets over manually created `Secret` objects. When a Secret must be created by hand, use the approved secret workflow for the credential's owner in [pass-cli-secrets](../pass-cli-secrets/SKILL.md), which routes by owner and keeps values out of the agent context.
 
 ## Debugging and exec
 
@@ -241,7 +235,7 @@ kubectl --context <ctx> --namespace <ns> debug <pod> \
   --target=<container> -it -- /bin/sh
 ```
 
-`kubectl debug` adds an ephemeral container without mutating the pod spec. Does not require restart. Leaves a clean audit trail.
+`kubectl debug` adds an ephemeral container without mutating the pod spec. Does not require restart. Preferred over `exec`, but in production it still needs user approval (it runs an extra container with your chosen image).
 
 ### `kubectl exec`
 
@@ -289,12 +283,11 @@ Run `kubectl explain <kind>.spec` before inventing fields.
 1. **Wrong context.** `kubectl config use-context <ctx>` in one shell does not persist for an agent that spawns new shells — always pass `--context` on the command.
 2. **kubeconfig merge.** `KUBECONFIG=<a>:<b>` merges; first wins for context names collisions. Unexpected if two kubeconfigs define the same name.
 3. **`apply` vs `create`.** `apply` is idempotent; `create` errors if the resource exists. Prefer `apply` for manifests you expect to converge.
-4. **`replace`.** `kubectl replace` removes managed fields the client does not set. Almost always wrong; use `apply` instead.
-5. **Pager stalls.** `kubectl` does not pager by default, but some versions do for long output. Pass `--no-headers` + your own processing, or rely on `-o json`.
-6. **Wide outputs truncate.** `-o wide` wraps in narrow terminals. Use `-o custom-columns` or `-o json | jq` for agent-safe output.
-7. **EKS token refresh.** When `kubeconfig` shells out to `aws eks get-token`, it needs the matching AWS profile loaded. If `kubectl` fails with auth errors, check `aws sts get-caller-identity --profile <p>` first.
-8. **CRD apply order.** Apply CRDs first, then resources that use them; otherwise `no matches for kind`. `kubectl apply -f dir/` sorts files alphabetically, which is not dependency-aware.
-9. **Server-side apply** (`--server-side=true`) changes field ownership semantics; use when a controller is fighting you over a field, but understand it changes conflict behavior.
+4. **`replace`.** `kubectl replace` overwrites the whole object with your manifest, dropping fields set by controllers or other tools. Almost always wrong; use `apply` instead.
+5. **Wide outputs truncate.** `-o wide` wraps in narrow terminals. Use `-o custom-columns` or `-o json | jq` for agent-safe output.
+6. **EKS token refresh.** When `kubeconfig` shells out to `aws eks get-token`, it needs the matching AWS profile loaded. If `kubectl` fails with auth errors, check `aws sts get-caller-identity --profile <p>` first.
+7. **CRD apply order.** Apply CRDs first, then resources that use them; otherwise `no matches for kind`. `kubectl apply -f dir/` sorts files alphabetically, which is not dependency-aware.
+8. **Server-side apply** (`--server-side=true`) changes field ownership semantics; use when a controller is fighting you over a field, but understand it changes conflict behavior.
 
 ## Pre-flight checklist
 
@@ -309,4 +302,4 @@ Before any `kubectl` command that writes:
 - [ ] No interactive `edit`.
 - [ ] No unintended `--all` / `-l` bulk selector.
 - [ ] Secrets not being dumped to context.
-- [ ] `port-forward` / `proxy` / `exec` in prod: user approved.
+- [ ] `port-forward` / `proxy` / `exec` / `debug` in prod: user approved.

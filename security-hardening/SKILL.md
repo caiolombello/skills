@@ -58,7 +58,9 @@ This skill covers the app layer. Adjacent skills:
 - **Never disable SSL verification** in production.
 - **Never compare secrets with `==`** — timing attacks. Use constant-time compare.
 
-## OWASP Top 10 — concrete patterns
+## OWASP Top 10 (2021 categories) — concrete patterns
+
+The sections below use the 2021 numbering. The 2025 edition regroups some categories (for example supply-chain failures and SSRF handling); map the patterns to the current list when reporting.
 
 ### A01: Broken access control (IDOR, privilege escalation)
 
@@ -84,7 +86,7 @@ app.get('/tasks/:id', requireAuth, async (req, res) => {
 
 Rules:
 - Check ownership at the data layer, not just in middleware.
-- Return 404 (not 403) for unauthorized access to hide existence.
+- Return 404 (not 403) for unauthorized access when the resource's existence is itself sensitive; otherwise 403 is fine.
 - For multi-tenant apps, scope **every** query by tenant.
 
 ### A02: Cryptographic failures
@@ -101,7 +103,10 @@ const ok = await bcrypt.compare(plaintext, hashed);
 
 // Constant-time comparison of secrets
 import crypto from 'node:crypto';
-const match = crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+// timingSafeEqual throws RangeError on unequal lengths, so compare fixed-length HMACs
+const key = crypto.randomBytes(32);
+const h = (v) => crypto.createHmac('sha256', key).update(v).digest();
+const match = crypto.timingSafeEqual(h(a), h(b));
 ```
 
 Rules:
@@ -150,7 +155,7 @@ If you cannot answer these, escalate — do not ship.
 
 ### A06: Vulnerable and outdated components
 
-- Run `npm audit` / `pip-audit` / `cargo audit` / `go list -m -u all` in CI.
+- Run `npm audit` / `pip-audit` / `cargo audit` / `govulncheck ./...` (`go list -m -u all` lists updates, not vulnerabilities) in CI.
 - Subscribe to security advisories for the frameworks you use.
 - Pin versions in lockfiles; bump with intent, not with `latest`.
 - Before adding a dependency: check maintenance status, download counts, CVE history, and whether the functionality is small enough to write yourself.
@@ -281,7 +286,7 @@ In CI: `npm audit --audit-level=high` (or equivalent) fails the build on high/cr
 | Validate only on the client | Attacker skips the client entirely |
 | "We authenticate, therefore safe" | Authn ≠ authz. Check ownership per request. |
 | Catch + swallow errors with `try {} catch {}` | Hides real failures, may leak internal state elsewhere |
-| Return 403 for unauthorized access to a resource | Reveals existence. Use 404. |
+| Return 403 where existence is sensitive | Reveals that the resource exists. Use 404 there. |
 | Log the full request body | Tokens and passwords end up in logs |
 | Trust a JWT without verifying signature and `exp` | `alg: none` attack, replayed token |
 | Compare API key with `==` | Timing side channel leaks the key |
@@ -306,7 +311,7 @@ Before shipping any feature touching user data, auth, or external services:
 - [ ] Every input is validated against a schema at the boundary.
 - [ ] Every database query is parameterized.
 - [ ] Every resource fetch checks ownership, not just authentication.
-- [ ] Every response that reveals existence uses 404, not 403, for unauthorized access.
+- [ ] Where existence is sensitive, unauthorized access returns 404, not 403.
 - [ ] Secrets are loaded from env vars / secret store — none are in the diff.
 - [ ] Passwords are hashed with bcrypt/scrypt/argon2; compared with constant-time functions.
 - [ ] Session cookies have `httpOnly`, `secure`, `sameSite`.
