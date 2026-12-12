@@ -1,6 +1,6 @@
 ---
 name: glab-cli-workflows
-description: Canonical workflows for the GitLab CLI (`glab`) when multiple GitLab accounts or instances are configured on the same machine. Use WHENEVER (1) the user asks to create / list / merge MRs, issues, releases, snippets via `glab`; (2) a command must run against a specific GitLab instance or account and the repo has SSH remote aliases or multiple remotes; (3) the active `glab` account might not match the git remote host alias; (4) the user mentions multiple GitLab accounts, self-hosted GitLab plus gitlab.com, SSH aliases, `glab auth status`, unexpected `403` / `permission denied` on push or MR create.
+description: Use when running glab against more than one GitLab host or account (gitlab.com plus self-managed, SSH aliases, several remotes), or when MR/push calls fail with 403 or the wrong project.
 ---
 
 # GitLab CLI (`glab`) Workflows
@@ -24,9 +24,8 @@ This skill is the GitLab companion of [`gh-cli-workflows`](../gh-cli-workflows).
 ```bash
 # macOS
 brew install glab
-# Linux (various)
-curl -sL https://gitlab.com/gitlab-org/cli/-/releases | ...
-# Or from https://gitlab.com/gitlab-org/cli/-/releases
+# Other platforms: use the package manager or the release page linked from
+# https://gitlab.com/gitlab-org/cli (verify checksums/signatures published with the release)
 ```
 
 ### Authenticate (one host at a time)
@@ -48,10 +47,10 @@ List configured hosts:
 ```bash
 glab auth status
 # Hostname: gitlab.com
-#   ✓ Logged in as caio (oauth_token)
+#   ✓ Logged in as alice (oauth_token)
 #   ✓ Token: *******************
 # Hostname: gitlab.internal.example.com
-#   ✓ Logged in as c.lombello (personal_access_token)
+#   ✓ Logged in as alice.work (personal_access_token)
 ```
 
 ## Pre-flight — always check first
@@ -64,8 +63,8 @@ glab auth status
 
 # 2. Where is the git remote pointing?
 git remote -v
-# origin  git@gitlab.com:caio/my-project.git (fetch)
-# origin  git@gitlab.com:caio/my-project.git (push)
+# origin  git@gitlab.com:alice/my-project.git (fetch)
+# origin  git@gitlab.com:alice/my-project.git (push)
 
 # 3. What's the current branch?
 git branch --show-current
@@ -133,21 +132,20 @@ The [MR list reference](https://docs.gitlab.com/cli/mr/list/) documents full rep
 
 ### Option A: environment variable override
 
-For a local token, use Proton Pass environment injection for the command. `pass-cli run` resolves the `pass://` URI before starting `glab`, so the credential is not a command-line argument:
+Source the token from your secret store without putting it in argv, history, or `.envrc`; routing by owner (personal vs organization vault) is in [`pass-cli-secrets`](../pass-cli-secrets). Use that store's stdout-only retrieval (`<secret-stdout-command>` below is a placeholder for it) and set `GITLAB_TOKEN` for a single command; an environment variable is not part of `glab`'s argument list:
 
 ```bash
-GITLAB_TOKEN='pass://Work/GitLab/token' pass-cli run -- \
+GITLAB_TOKEN="$(<secret-stdout-command>)" \
   glab mr list --repo 'https://<gitlab-host>/<group>/<project>'
 ```
 
-For a one-time login, GitLab documents `glab auth login --stdin`; pipe the secret directly and set the intended host explicitly:
+For a one-time login, `glab auth login --stdin` reads the token from standard input; set the intended host explicitly:
 
 ```bash
-pass-cli item view --vault-name 'Work' --item-title 'GitLab Token' --field password |
-  glab auth login --hostname <gitlab-host> --stdin
+<secret-stdout-command> | glab auth login --hostname <gitlab-host> --stdin
 ```
 
-Never put a token value in `.envrc`, shell history, or command arguments. See [`pass-cli-secrets`](../pass-cli-secrets) for secret sourcing.
+Never put a token value in `.envrc`, shell history, or command arguments.
 
 ### Option B: separate `GLAB_CONFIG_DIR`
 
@@ -171,14 +169,14 @@ glab mr create \
   --source-branch "$(git branch --show-current)" \
   --target-branch main \
   --title "feat(auth): add SSO support" \
-  --description "$(cat /tmp/mr-body.md)" \
+  --description-file mr-body.md \
   --assignee @me \
   --label backend,security \
   --remove-source-branch \
-  --squash
+  --squash-before-merge
 
 # List
-glab mr list --assignee=@me --state=opened
+glab mr list --assignee=@me          # opened by default; --merged / --closed / --all to change
 
 # Status of the current branch's MR
 glab mr status
@@ -197,7 +195,7 @@ Prefer `--draft` for work-in-progress MRs; flip to ready later with `glab mr upd
 
 ```bash
 glab issue create --title "Rate limit on /login" --label bug --assignee @me
-glab issue list --state opened --label security
+glab issue list --label security     # opened by default; --closed / --all to change
 glab issue view 42 --web      # open in browser
 ```
 
@@ -227,9 +225,9 @@ glab release create v2.1.0 \
 Rarely used; useful when you need to share a log excerpt without email:
 
 ```bash
-glab snippet create --title "Failing trace 2024-11-12" \
+glab snippet create --title "Failing trace" \
   --visibility internal \
-  --file trace.log
+  trace.log
 ```
 
 ## Scripting with `glab`
@@ -239,11 +237,12 @@ glab snippet create --title "Failing trace 2024-11-12" \
 glab mr list --assignee=@me --output json \
   | jq '.[] | {id, title, web_url}'
 
-# Check if a PR has been approved:
-glab mr view 1234 --output json | jq '.user_notes_count, .upvotes'
+# Who approved an MR, and who is eligible to approve
+glab api "projects/:id/merge_requests/1234/approvals" | jq '.approved_by'
+glab mr approvers 1234
 ```
 
-Every `glab` subcommand supports `--output json` or similar. Prefer JSON output for any script — the default table output is not stable across `glab` versions.
+`:id` expands to the current project (see `glab api --help`). Many list/view commands accept `--output json` (some use `-O` or `-F`; check `glab <command> --help`). Prefer JSON output for any script — the default table output is not stable across `glab` versions.
 
 ## Error modes
 
@@ -254,7 +253,7 @@ Every `glab` subcommand supports `--output json` or similar. Prefer JSON output 
 | `project not found` | Wrong repository path or resolved API host | Verify account and a fully qualified `--repo` URL |
 | `invalid token scope` | Token scope too narrow | Rotate token with `api`, `write_repository`, `read_user` as needed |
 | Silent success on wrong project | Default host picked up the wrong repo | Use a fully qualified `--repo` URL on multi-host setups |
-| `glab ci trace` hangs | Pipeline is waiting on approval or runner | `glab ci view` to inspect; may need `glab ci play` on manual jobs |
+| `glab ci trace` hangs | Pipeline is waiting on approval or runner | `glab ci view` to inspect; may need `glab ci trigger` on manual jobs |
 
 ## Security hygiene
 
@@ -268,15 +267,19 @@ See [`pass-cli-secrets`](../pass-cli-secrets) for the full secret-hygiene story.
 
 ## CI uses its own auth
 
-GitLab CI pipelines authenticate to their own project automatically via `CI_JOB_TOKEN`. `glab` in CI should use the job token, not a personal token:
+GitLab CI pipelines authenticate to their own project via `CI_JOB_TOKEN`, whose API scope is limited. `glab` in CI should use the job token, not a personal token. For most commands, auto-login is enough; use an explicit job-token login for commands that need it:
 
 ```yaml
 # .gitlab-ci.yml
 job:
   script:
-    - export GITLAB_TOKEN=$CI_JOB_TOKEN
-    - glab mr list --project $CI_PROJECT_ID
+    # preferred: auto-login with the job token
+    - GLAB_ENABLE_CI_AUTOLOGIN=true glab release list -R "$CI_PROJECT_PATH"
+    # explicit login, when a command does not support auto-login
+    - glab auth login --hostname "$CI_SERVER_FQDN" --job-token "$CI_JOB_TOKEN" --api-protocol "$CI_SERVER_PROTOCOL"
 ```
+
+If a command is rejected with 401/403, the job token lacks scope for that endpoint: use a project/group access token with minimal scopes stored as a protected, masked CI variable instead.
 
 See [`gitlab-ci-workflows`](../gitlab-ci-workflows) for the pipeline-side discipline. Never use a developer's PAT in CI — rotate pain and audit trail loss.
 
@@ -307,7 +310,7 @@ Before running `glab` that writes (create, approve, merge, close, delete):
 
 - [ ] `glab auth status` shows the expected host and user.
 - [ ] `git remote -v` shows a URL whose hostname matches that host.
-- [ ] If the machine has multiple accounts / hosts, the command includes explicit `--host` and `--repo`.
+- [ ] If the machine has multiple accounts / hosts, the command includes an explicit `--repo <full URL>` (and `GITLAB_HOST` where a host-level command needs it).
 - [ ] `GITLAB_TOKEN` (if set) corresponds to the intended identity.
 - [ ] Token scope is minimum-needed; expiration is set.
 - [ ] For CI, `CI_JOB_TOKEN` is used, not a developer PAT.
