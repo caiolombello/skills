@@ -86,11 +86,13 @@ Traditional alerts fire on a static threshold ("error rate > 1%"). They are too 
 Burn-rate alerts fire when the **rate of budget consumption** would exhaust the budget before the window ends. Multi-window multi-burn-rate is the robust shape:
 
 ```
-Fast burn:  error rate over the last 5m and last 1h exceeds 14.4x → page
-Slow burn:  error rate over the last 1h and last 6h exceeds 1x → ticket
+Burn rate  Long window  Short window  Budget consumed  Action
+14.4x      1h           5m            2%               page
+6x         6h           30m           5%               page
+1x         3d           6h            10%              ticket
 ```
 
-14.4x for a 1h window consumes 2% of a 30-day budget in that hour — catches fast fires. 1x for 6h catches slow leaks that would drain the budget over several hours.
+Each alert fires only when the error rate exceeds the burn rate over both its long and short window. The short window makes the alert reset quickly once the problem stops. A burn rate of 1x drains the budget in exactly the SLO window (30 days), so the 1x tier catches slow leaks that would otherwise go unnoticed for days; it is a ticket, not a page. Values are the SRE Workbook's recommended starting points for a 99.9% SLO over 30 days; tune them to the SLO.
 
 Reference: Google SRE Workbook, "Alerting on SLOs". Implement via Prometheus recording rules + Alertmanager, or the equivalent in Datadog / New Relic / Grafana SLO.
 
@@ -115,7 +117,7 @@ Every alert should meet all three:
 - **Name**: what is wrong (`APIHighErrorRate`), not what metric (`HTTP5xxCount`).
 - **Severity**: page / ticket / warn.
 - **SLO link** or user impact statement.
-- **Runbook link** (see [`incident-response`](../incident-response)).
+- **Runbook link** (see [`runbook-authoring`](../runbook-authoring)).
 - **Owner / team** label.
 - **Annotations**: exact query, threshold, duration.
 - **Dashboard link** for context at a glance.
@@ -158,7 +160,7 @@ Prefer **histograms** for latency — you can compute any percentile at query ti
 
 ### Name + label conventions
 
-Follow [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/). Cross-team consistency > local cleverness. `http.server.duration`, `db.operation`, `messaging.system` — the semconv vocabulary is well-designed; do not invent a parallel scheme.
+Follow [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/). Cross-team consistency > local cleverness. `http.server.request.duration`, `db.operation.name`, `messaging.system` — the semconv vocabulary is well-designed; do not invent a parallel scheme.
 
 Unit suffix in the metric name: `_seconds`, `_bytes`, `_total`. Makes dashboards self-documenting.
 
