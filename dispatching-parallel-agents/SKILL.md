@@ -30,7 +30,7 @@ Before delegating, identify the benefit: independent parallel progress, an actua
 
 Start with the smallest useful set, not a fixed number of specialists or models. Keep sequential tasks that share decisions/data in the same loop unless a real boundary can be defined. Respect the user's delegation and provider choices; this skill does not widen authorization.
 
-On T3 Code, use [t3-workflows delegation](../t3-workflows/references/delegation.md) for the native/delegate distinction, app-owned checkout binding and asynchronous next steps. Do not transplant another client's Task/background/model syntax. For UI workers, establish actual tool/session access and one controller per surface; a shared checkout does not grant shared browser ownership.
+Use the client's own delegation mechanism and do not transplant another client's Task/background/model syntax. For UI workers, establish actual tool/session access and one controller per surface; a shared checkout does not grant shared browser ownership.
 
 Good splits:
 
@@ -71,7 +71,7 @@ Return:
 - Actual source/version references, observed results, and uncertainties needed to verify the handoff
 ```
 
-If the provider has no subagent tool, paste this into separate sessions and collect the results manually.
+If the provider has no subagent tool, hand the brief to the user to run separately and collect the results; do not open top-level conversations to simulate delegation.
 
 ## Worktree isolation for write tasks
 
@@ -114,16 +114,9 @@ When agents return, synthesize before acting:
 
 Do not blindly trust subagent output. Fresh context helps, but it can still be wrong.
 
-## Two-stage review pattern
+## Review of delegated work
 
-Check both concerns for generated code, proportionally to risk:
-
-1. **Spec compliance** — does it satisfy the requested task and acceptance criteria?
-2. **Code quality** — correctness, readability, architecture, security, performance.
-
-Critical spec failures block integration. Quality findings are triaged by severity.
-
-These concerns can be checked in one pass. Separate agents or rounds only when they add useful coverage or independence; there is no universal two-agent/two-round gate. Use the convergence rules in [`code-review`](../code-review/SKILL.md), not repeated full reviews until reviewers agree. A child should not recursively delegate unless its task and the runtime permit that.
+Check spec compliance (acceptance criteria) and code quality, proportionally to risk, usually in one pass; add a separate reviewer only when it adds coverage or independence. Use the review and convergence rules in [`code-review`](../code-review/SKILL.md), not repeated full reviews. A child should not recursively delegate unless its task and the runtime permit it.
 
 ## Anti-patterns
 
@@ -134,6 +127,12 @@ These concerns can be checked in one pass. Separate agents or rounds only when t
 | Shared branch writes | Race conditions and messy history |
 | No output contract | Hard to integrate results |
 | Trusting agents blindly | Multiplies hallucinations |
+
+## Interaction with other skills
+
+- [`t3-workflows`](../t3-workflows) — T3 Code delegation specifics (native vs delegated threads, checkout binding, asynchronous next steps), when running there.
+- [`using-git-worktrees`](../using-git-worktrees) — isolation for parallel write tasks.
+- [`code-review`](../code-review/SKILL.md) — review and convergence of delegated results.
 
 ## Verification checklist
 

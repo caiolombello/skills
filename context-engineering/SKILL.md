@@ -1,6 +1,6 @@
 ---
 name: context-engineering
-description: "Use when selecting, refreshing, or reducing task context: project rules, relevant sources, errors, and history. Prefer progressive loading; delegate only for a concrete isolation or parallelism benefit."
+description: "Use when selecting, refreshing, or reducing task context, or judging whether the session context is too full or stale: project rules, relevant sources, errors, and history. Prefer progressive loading; delegate only for a concrete isolation or parallelism benefit."
 ---
 
 <!-- Inspired by addyosmani/agent-skills context-engineering (MIT). See ../CREDITS.md -->
@@ -87,7 +87,7 @@ Use tools like [rtk](../rtk-token-optimized-cli) to compress noisy CLI output be
 
 ### Level 5: Conversation history
 
-On T3 Code, use the bounded thread-read and continuity procedure in [t3-workflows](../t3-workflows/references/surfaces-and-context.md). Read the named thread before reporting its state, preserve exact links, and reconcile recalled history against current artifacts. A request to catch up does not authorize a search of unrelated private conversations or a new top-level thread.
+When asked to catch up on a prior conversation, read the named one before reporting its state, preserve exact links, and reconcile recalled history against current artifacts; a catch-up request does not authorize searching unrelated private conversations. Client-specific procedure: see [`t3-workflows`](../t3-workflows) where it applies.
 
 Long conversations accumulate stale context and attention drift.
 
@@ -95,6 +95,8 @@ Long conversations accumulate stale context and attention drift.
 - **Summarize progress** when context is getting long: "So far: X, Y, Z done. Now working on W."
 - **Compact deliberately** — if the tool supports it, compact before entering a critical block of work.
 - Use the [`handoff`](../handoff) skill at the end of a long session so the next session can start fresh without losing state.
+
+**Judging how full the context is.** Use only metrics the client actually exposes and report the observed value with its source. Do not assume a `/context` command exists or invent percentages. If no metric is accessible, say exact usage is unavailable and give a qualitative recommendation from observable signals (repeated context, stale references, loss of focus). Suggest compaction or a new conversation only when the client supports it and the signals justify it; numeric thresholds are client-specific heuristics, not universal rules.
 
 ## Context packing strategies
 
@@ -160,75 +162,11 @@ Load the relevant section for the current task, not all of it.
 
 ## Tools that help
 
-Most modern agents ship with features that make context management easier. Use what your agent offers:
+Use what the client offers: library-doc fetchers (see [`docs-verified-coding`](../docs-verified-coding) for fetching docs before framework-specific code), source search, isolated sub-agents for expensive exploration, deliberate session compaction, and file attachments that keep the main context clean.
 
-| Capability | What it provides | Where you find it |
-|------------|-----------------|-------------------|
-| Library doc fetchers (Context7, WebFetch) | Autofetch docs for a pinned library version | Claude Code, OpenCode, Cursor, others |
-| Source file search / grep | Fast content search | Every agent |
-| Sub-agents / Task tool | Offload expensive exploration to an isolated context | Claude Code, OpenCode, Kiro |
-| Session compact / summary | Compress conversation history deliberately | Claude Code `/compact`, others differ |
-| File attachments | Attach a file without polluting main context | Most chat-style agents |
+## Confusion and planning
 
-See [`docs-verified-coding`](../docs-verified-coding) for the pattern of fetching framework docs before writing framework-specific code.
-
-## Confusion management
-
-Even with good context, you will hit ambiguity. **How you handle it decides output quality.**
-
-### When context conflicts
-
-```
-Spec says:         "Use REST for all endpoints"
-Existing code has: GraphQL for user profile queries
-```
-
-Do **not** silently pick one. Surface it:
-
-```
-CONFLICT:
-Spec mandates REST. Codebase has GraphQL for user queries
-(src/graphql/user.ts).
-
-Options:
-A) Follow the spec — add REST, plan GraphQL deprecation.
-B) Follow existing pattern — use GraphQL, update the spec.
-C) Ask — seems like an intentional decision I should not override.
-
-→ Which?
-```
-
-### When requirements are incomplete
-
-```
-MISSING REQUIREMENT:
-Spec defines task creation but not what happens when the title
-duplicates an existing task.
-
-Options:
-A) Allow duplicates (simplest).
-B) Reject with a validation error (strictest).
-C) Append a suffix like "Task (2)".
-
-→ Which behavior?
-```
-
-Do not invent requirements. That is the human's job.
-
-### The inline planning pattern
-
-For multi-step tasks, emit a lightweight plan before executing:
-
-```
-PLAN
-1. Add Zod schema — validates title (required) and description (optional).
-2. Wire schema into POST /api/tasks handler.
-3. Add test for validation error response.
-
-Executing unless you redirect.
-```
-
-A 30-second plan prevents 30-minute rework when you were about to go down the wrong path.
+When sources conflict, requirements are missing, or a multi-step task needs a plan, follow [`llm-coding-discipline`](../llm-coding-discipline) (section 2, "Manage confusion actively"): name the conflict, present options, do not silently pick or invent requirements.
 
 ## Anti-patterns
 
@@ -239,7 +177,7 @@ A 30-second plan prevents 30-minute rework when you were about to go down the wr
 | **Stale context** | Agent references deleted code or outdated patterns | Start fresh sessions when context drifts |
 | **Missing examples** | Agent invents a new style | Include one existing example of the pattern |
 | **Implicit knowledge** | Agent does not know unwritten rules | Write them in the rules file — if it is not written, it does not exist |
-| **Silent confusion** | Agent guesses when it should ask | Surface ambiguity with the confusion pattern above |
+| **Silent confusion** | Agent guesses when it should ask | Surface ambiguity per `llm-coding-discipline` |
 
 ## Common rationalizations
 
