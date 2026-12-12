@@ -1,6 +1,6 @@
 ---
 name: natural-writing
-description: "Use when drafting or humanizing prose for people, including messages, emails, group notices, reports, and assistant replies. Match voice and register; preserve facts, exact text, and output contracts."
+description: "Use when drafting or humanizing a message, email, or group notice meant for a person, in the author's voice and register, preserving facts and exact text. Not for articles (blog-posting) or developer docs (technical-writing)."
 ---
 
 # Natural Writing
@@ -44,7 +44,7 @@ For calibrated examples, read [references/register-and-examples.md](references/r
 1. Preserve intent and substance. Keep who does what, deadlines, amounts, names, links, conditions, refusals, uncertainty, and the strength of commitments. "I can try" must not become "I'll deliver". Do not soften a clear boundary into optional advice.
 2. Remove filler that does no work: generic praise, stock openings, corporate abstractions, announced structure, padded conclusions, and offers of further help added by habit. Keep a courtesy or recap when it serves this reader.
 3. Replace formulaic contrasts such as "não é sobre X, é sobre Y" and repeated "not only... but also" with the actual claim when the contrast adds nothing. Keep meaningful comparisons, emphasis, and precise vocabulary.
-4. Avoid em dashes, en dashes, double hyphens, and spaced hyphens as sentence connectors in newly written prose. Use a period, comma, colon, or a rewritten sentence. Preserve required hyphens in words, negative values, ranges, URLs, code, and exact quotations. Never globally delete punctuation. If every dash character is explicitly forbidden, rephrase prose while preserving protected literal content or raise the conflict.
+4. Follow the author's stated punctuation preferences. When the user or their rules ask to avoid em dashes, en dashes, double hyphens, or spaced hyphens as sentence connectors, use a period, comma, colon, or a rewritten sentence instead. Preserve required hyphens in words, negative values, ranges, URLs, code, and exact quotations. Never globally delete punctuation. If every dash character is explicitly forbidden, rephrase prose while preserving protected literal content or raise the conflict.
 5. Remove repetitive openings, repeated summaries, symmetrical lists, and unnecessary bold labels when they make the writing feel manufactured. Do not impose arbitrary sentence lengths, paragraph variety, lists, or a quota of short sentences.
 6. Keep the author's good wording. Editing may mean changing almost nothing. Do not add fake typos, false intimacy, forced humor, dramatic fragments, invented feelings, opinions, anecdotes, measurements, or citations.
 
