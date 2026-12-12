@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+import hermetic_git
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "frontend-design/scripts"
 
@@ -99,8 +101,8 @@ class FrontendToolTests(unittest.TestCase):
             self.skipTest("git unavailable")
         repo = self.root / "repo"
         repo.mkdir()
-        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
-                                        cwd=repo, check=True, capture_output=True)
+        git = lambda *a: hermetic_git.git(repo, *a, root=self.root)
+        env = hermetic_git.git_env(self.root)
         git("init", "-q")
         (repo / "Legacy.tsx").write_text('<img src="/legacy.png" />\n')
         git("add", ".")
@@ -108,13 +110,13 @@ class FrontendToolTests(unittest.TestCase):
         (repo / "Legacy.tsx").write_text('<img src="/legacy.png" />\n<a href="#">x</a>\n')
         (repo / "New.tsx").write_text("export const A = () => <div onClick={go}><h3>Card</h3></div>;\n")
         result = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), ".", "--changed", "--format", "json"],
-                                cwd=repo, capture_output=True, text=True)
+                                cwd=repo, env=env, capture_output=True, text=True)
         report = json.loads(result.stdout)
         rules = {f["rule"] for f in report["findings"]}
         self.assertEqual(rules, {"fake-control", "dead-link"}, report)
         self.assertEqual(report["hiddenPreexisting"], 1)
         outside = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), ".", "--changed"],
-                                 cwd=self.root, capture_output=True, text=True)
+                                 cwd=self.root, env=env, capture_output=True, text=True)
         self.assertEqual(outside.returncode, 2)
 
     def test_contrast_cli(self):
