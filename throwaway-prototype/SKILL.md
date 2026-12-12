@@ -1,6 +1,6 @@
 ---
 name: throwaway-prototype
-description: Build a disposable prototype to answer ONE design question before committing to it. Two branches — a runnable terminal/script for state-machine and business-logic questions, OR several radically different UI variations toggleable from a single route. Use WHENEVER the user wants to (1) prototype, mock up, or sanity-check an approach; (2) try several options before choosing one; (3) validate a data model, state machine, or API shape on paper does not survive contact with reality; (4) says "prototype this", "let me play with it", "try a few designs", "just hack something to see it"; (5) the real implementation would cost more than playing with a throwaway. The prototype is throwaway from day one. It is not tested, not polished, not persisted. It dies after answering the question.
+description: Use to answer one design question with disposable code before committing to it - a runnable script for state-machine or business-logic questions, or several radically different UI variants on one route. Not production code (see frontend-development) and not a polished design (see frontend-design).
 ---
 
 <!-- Inspired by mattpocock/skills engineering/prototype (MIT). Expanded. See ../CREDITS.md -->
@@ -82,7 +82,7 @@ Keys:
 
 ### When it has answered the question
 
-Capture the answer: which state transitions are right, which are wrong, which invariant was unexpectedly violated. Write it in a commit message, an ADR (`docs/adr/NNNN-*.md`), or a `NOTES.md` next to the prototype. Then delete the prototype.
+Capture the answer: which state transitions are right, which are wrong, which invariant was unexpectedly violated. Write it in the commit message, PR body, or issue (see [`no-docs-unless-asked`](../no-docs-unless-asked)); create an ADR (`docs/adr/NNNN-*.md`) or a `NOTES.md` only if the user asked for one. Then delete the prototype.
 
 ## UI branch — several variants on one route
 
@@ -103,10 +103,13 @@ One route (`/playground/<name>` or similar) that:
 // app/(proto)/playground/task-list.proto/page.tsx
 // Route: /playground/task-list.proto?v=compact
 
-const variants = { compact: <Compact />, dense: <Dense />, kanban: <Kanban /> };
+const variants: Record<string, React.ReactNode> = {
+  compact: <Compact />, dense: <Dense />, kanban: <Kanban />,
+};
 
-export default function Proto({ searchParams }: { searchParams: { v?: string } }) {
-  const v = searchParams.v ?? 'compact';
+// Next 15+: searchParams is a Promise. On Next 14 and earlier it is a plain object.
+export default async function Proto({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
+  const v = (await searchParams).v ?? 'compact';
   return (
     <>
       {variants[v] ?? variants.compact}
@@ -123,7 +126,7 @@ Keys:
 
 ### When it has answered the question
 
-The user picks a variant (or a combination). Capture the decision — screenshot or commit note — and then either delete the playground route or keep it **only** if the team wants it as a living design reference.
+The user picks a variant (or a combination). Capture the decision — screenshot, commit note, or PR body — and then either delete the playground route or keep it **only** if the team wants it as a living design reference.
 
 ## What NOT to do
 
@@ -159,7 +162,7 @@ The user picks a variant (or a combination). Capture the decision — screenshot
 Before calling the prototype done:
 
 - [ ] The original question is written at the top of the prototype file / route.
-- [ ] The answer to the question is captured somewhere durable (commit, ADR, `NOTES.md`, issue).
+- [ ] The answer to the question is captured somewhere durable (commit message, PR body, or issue; an ADR or `NOTES.md` only if the user asked).
 - [ ] The prototype is deletable — no production code depends on it.
 - [ ] No real data / production DB / real auth is reached by the prototype.
 - [ ] The prototype is named / located so a first-time reader can tell it is throwaway.
