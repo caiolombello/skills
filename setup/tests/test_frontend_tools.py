@@ -137,6 +137,8 @@ class FrontendToolTests(unittest.TestCase):
         git("commit", "-q", "-m", "legacy")
         for name in names:
             (repo / name).write_text('<img src="/legacy.png" />\n<a href="#">x</a>\n')
+        # An added line starting with "++ " looks like a "+++ " header inside a hunk.
+        (repo / "Legacy.tsx").write_text('<img src="/legacy.png" />\n<a href="#">x</a>\n++ counter;\n')
         result = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), "..", "--changed", "--format", "json"],
                                 cwd=repo / "sub", env=hermetic_git.git_env(self.root),
                                 capture_output=True, text=True)

@@ -580,8 +580,11 @@ def changed_lines(ref: str) -> dict[Path, set[int] | None] | str | None:
         return None
     changed: dict[Path, set[int] | None] = {}
     current = None
+    header = False  # "+++ " is a file header only between "diff --git" and the first hunk
     for line in diff.splitlines():
-        if line.startswith("+++ "):
+        if line.startswith("diff --git "):
+            header = True
+        elif header and line.startswith("+++ "):
             name = line[4:]
             if name.endswith("\t"):  # git appends a tab to unquoted names containing spaces
                 name = name[:-1]
@@ -593,10 +596,12 @@ def changed_lines(ref: str) -> dict[Path, set[int] | None] | str | None:
                 return None  # unknown header format: fail closed rather than hide findings
             current = (top / name[2:]).resolve()
             changed.setdefault(current, set())
-        elif line.startswith("@@") and current is not None:
-            m = re.search(r"\+(\d+)(?:,(\d+))?", line)
-            start, count = int(m.group(1)), int(m.group(2) or 1)
-            changed[current].update(range(start, start + count))
+        elif line.startswith("@@"):
+            header = False
+            if current is not None:
+                m = re.search(r"\+(\d+)(?:,(\d+))?", line)
+                start, count = int(m.group(1)), int(m.group(2) or 1)
+                changed[current].update(range(start, start + count))
     for name in untracked:
         if name:
             changed[(top / name).resolve()] = None
