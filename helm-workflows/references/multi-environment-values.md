@@ -32,7 +32,7 @@ Install:
 helm upgrade --install api charts/api \
   --namespace prod \
   --values environments/prod/values.yaml \
-  --atomic --wait
+  --atomic --wait          # Helm 4: --rollback-on-failure --wait (see SKILL.md)
 ```
 
 Production override only the keys that differ. Keep env files short and scannable.
