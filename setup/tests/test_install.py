@@ -1,5 +1,7 @@
 """Filesystem behavior checks; no providers, credentials, network or packages."""
+import contextlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import shutil
@@ -275,6 +277,149 @@ class InstallTests(unittest.TestCase):
         self.run_cli("--rollback", tx, "--apply", default=False, success=False)
         self.assertEqual((stage / "SKILL.md").read_text(), "manual scratch edit")
         self.assertEqual((self.target / "references/test.md").read_text(), "update")
+
+
+    def state(self):
+        return self.home / ".local/state/caiolombello-skills"
+
+    def test_generated_caches_do_not_block_update_or_rollback(self):
+        cache = self.source / "scripts/__pycache__"
+        cache.mkdir(parents=True)
+        (cache / "helper.cpython-39.pyc").write_bytes(b"source cache")
+        (self.source / ".DS_Store").write_bytes(b"finder")
+        (self.source / "node_modules/.bin").mkdir(parents=True)
+        (self.source / "node_modules/.bin/tool").symlink_to(self.root / "outside")
+        self.run_cli("--apply")
+        first = self.transaction()
+        self.assertFalse((self.target / "scripts/__pycache__").exists())
+        self.assertFalse((self.target / ".DS_Store").exists())
+        self.assertFalse((self.target / "node_modules").exists())
+        # Running an installed script creates caches in the managed copy.
+        (self.target / "scripts/__pycache__").mkdir(parents=True)
+        (self.target / "scripts/__pycache__/helper.cpython-39.pyc").write_bytes(b"installed cache")
+        (self.target / ".DS_Store").write_bytes(b"finder")
+        self.assertIn("unchanged", self.run_cli().stdout)
+        (self.source / "references/test.md").write_text("updated reference\n")
+        self.run_cli("--apply")
+        second = self.transaction()
+        (self.target / "scripts/__pycache__").mkdir(parents=True, exist_ok=True)
+        (self.target / "scripts/__pycache__/x.pyc").write_bytes(b"after update")
+        self.run_cli("--rollback", second, "--apply", default=False)
+        self.assertEqual(self.transaction(), first)
+        self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
+
+    def test_records_written_before_cache_filtering_still_match(self):
+        self.run_cli("--apply")
+        (self.source / "references/test.md").write_text("update")
+        self.run_cli("--apply")
+        tx = self.transaction()
+        cached = {"__pycache__": {"directory": True},
+                  "__pycache__/mod.cpython-39.pyc": {"sha256": "0" * 64}}
+        installed_path = self.state() / "installed.json"
+        owned = json.loads(installed_path.read_text())
+        owned[str(self.target)]["fingerprint"]["files"].update(cached)
+        installed_path.write_text(json.dumps(owned))
+        journal = self.state() / "transactions" / (tx + ".json")
+        record = json.loads(journal.read_text())
+        for key in ("before", "after"):
+            record["operations"][0][key]["files"].update(cached)
+        record["operations"][0]["previous_record"]["fingerprint"]["files"].update(cached)
+        journal.write_text(json.dumps(record))
+        (self.target / "__pycache__").mkdir()
+        (self.target / "__pycache__/mod.cpython-39.pyc").write_bytes(b"cache")
+        self.assertIn("unchanged", self.run_cli().stdout)
+        self.run_cli("--rollback", tx, "--apply", default=False)
+        self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
+
+    def test_deleted_managed_copy_is_reinstalled_and_rollback_restores_record(self):
+        self.run_cli("--apply")
+        first = self.transaction()
+        shutil.rmtree(self.target)
+        self.assertIn("install:", self.run_cli("--apply").stdout)
+        second = self.transaction()
+        self.assertNotEqual(first, second)
+        self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
+        self.run_cli("--rollback", second, "--apply", default=False)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.transaction(), first)
+        self.run_cli("--apply")
+        self.assertTrue((self.target / "SKILL.md").is_file())
+
+    def test_record_under_later_aliased_root_warns_without_blocking(self):
+        self.run_cli("--provider", "claude", "--skill", "demo-skill", "--apply", default=False)
+        claude_record = str(self.home / ".claude/skills/demo-skill")
+        shutil.rmtree(self.home / ".claude/skills")
+        (self.home / ".agents/skills").mkdir(parents=True)
+        (self.home / ".claude/skills").symlink_to(self.home / ".agents/skills", target_is_directory=True)
+        result = self.run_cli("--apply")
+        self.assertIn("alias", result.stderr)
+        owned = json.loads((self.state() / "installed.json").read_text())
+        self.assertIn(claude_record, owned)
+        self.assertIn(str(self.target), owned)
+        self.assertTrue((self.target / "SKILL.md").is_file())
+
+    def test_rollback_from_another_checkout(self):
+        self.run_cli("--apply")
+        tx = self.transaction()
+        other = self.root / "other checkout"
+        shutil.copytree(self.repo, other)
+        result = subprocess.run([sys.executable, str(other / "setup/install.py"), "--home", str(self.home),
+                                 "--rollback", tx, "--apply"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(self.target.exists())
+
+    def load_isolated(self):
+        spec = importlib.util.spec_from_file_location("isolated_main", self.repo / "setup/install.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def run_main(self, module, *args):
+        out, err = io.StringIO(), io.StringIO()
+        argv = ["install.py", "--home", str(self.home), "--provider", "codex", "--skill", "demo-skill", *args]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as exit_info:
+                module.main()
+        return exit_info.exception.code, out.getvalue(), err.getvalue()
+
+    def test_interrupted_publish_prints_transaction_and_recovers(self):
+        module = self.load_isolated()
+        with mock.patch.object(module.shutil, "move", side_effect=KeyboardInterrupt):
+            code, out, err = self.run_main(module, "--apply")
+        self.assertEqual(code, 130)
+        tx = out.split("Transaction: ", 1)[1].split()[0]
+        self.assertIn("--rollback " + tx, err)
+        self.assertFalse((self.state() / "lock").exists())
+        self.run_cli("--rollback", tx, "--apply", default=False)
+        self.assertFalse(self.target.exists())
+        self.run_cli("--apply")
+
+    def test_interrupt_before_journal_reports_no_change(self):
+        self.run_cli("--apply")
+        first = self.transaction()
+        (self.source / "references/test.md").write_text("update")
+        module = self.load_isolated()
+        with mock.patch.object(module.shutil, "copytree", side_effect=KeyboardInterrupt):
+            code, out, err = self.run_main(module, "--apply")
+        self.assertEqual(code, 130)
+        self.assertIn("Transaction: ", out)
+        self.assertIn("no recovery needed", err)
+        self.assertEqual(self.transaction(), first)
+        self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
+
+    def test_old_backup_alias_blocks_only_its_rollback(self):
+        self.run_cli("--apply")
+        (self.source / "references/test.md").write_text("update")
+        self.run_cli("--apply")
+        tx = self.transaction()
+        outside = self.root / "outside"
+        outside.mkdir()
+        (self.state() / "backups" / tx / "0/alias").symlink_to(outside)
+        self.run_cli("--rollback", tx, "--apply", default=False, success=False)
+        self.assertEqual((self.target / "references/test.md").read_text(), "update")
+        (self.source / "references/test.md").write_text("third")
+        self.run_cli("--apply")
+        self.assertEqual(list(outside.iterdir()), [])
 
 
 if __name__ == "__main__":
