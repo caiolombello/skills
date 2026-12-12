@@ -63,21 +63,21 @@ packages:
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
-      "inputs": ["src/**", "package.json", "tsconfig.json"]
+      "inputs": ["$TURBO_DEFAULT$"]
     },
     "lint": { "dependsOn": ["^build"], "outputs": [] },
     "typecheck": { "dependsOn": ["^build"], "outputs": [] },
     "test": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
-      "inputs": ["src/**", "tests/**", "package.json"]
+      "inputs": ["$TURBO_DEFAULT$", "tests/**"]
     },
     "dev": { "cache": false, "persistent": true }
   }
 }
 ```
 
-Key: every task declares **inputs** (what invalidates the cache) and **outputs** (what to cache). `^build` means "build this package's dependencies first".
+Key: every task declares **outputs** (what to cache), and **inputs** (what invalidates the cache) when the default is not enough. Turborepo's default input set is every file in the package; a custom `inputs` array *replaces* it, so keep `$TURBO_DEFAULT$` (as above) or config files and lockfile changes stop invalidating the cache. Root-level files that affect every task go in `globalDependencies`. `^build` means "build this package's dependencies first".
 
 ### JS/TS — Nx
 
@@ -87,57 +87,9 @@ Heavier than Turborepo, more features (generators, project graph UI, code owners
 
 For **polyglot + large scale**. Bazel gives reproducible, correct, remote-cached builds across any language. The cost: steep learning curve, verbose `BUILD` files, and the team commits to its discipline forever. Worthwhile at Google / Dropbox / Uber scale; usually overkill below ~50 engineers or ~30 services.
 
-### Python — uv / Poetry / Rye workspaces
+### Language workspaces (Python, Go, Rust) and polyglot
 
-[`uv`](https://docs.astral.sh/uv/) is the modern default (fast, cross-platform, one tool).
-
-`pyproject.toml` at the root with `[tool.uv.workspace]`:
-```toml
-[tool.uv.workspace]
-members = ["packages/*", "apps/*"]
-
-[tool.uv.sources]
-shared-utils = { workspace = true }
-```
-
-Each package has its own `pyproject.toml`; `uv sync` resolves across the workspace.
-
-Pair with Turborepo or Nx (they are language-agnostic for task orchestration) if the repo is polyglot.
-
-### Go — Go workspaces
-
-```
-go.work
-├── go.work
-└── services/
-    ├── api/
-    │   ├── go.mod
-    │   └── ...
-    └── worker/
-        ├── go.mod
-        └── ...
-```
-
-`go.work` lets multiple modules resolve together without publishing to a proxy. Good for monorepos where services share internal libraries.
-
-### Rust — Cargo workspaces
-
-`Cargo.toml` at root:
-```toml
-[workspace]
-members = ["crates/*"]
-resolver = "2"
-
-[workspace.dependencies]
-serde = { version = "1", features = ["derive"] }
-tokio = { version = "1", features = ["full"] }
-```
-
-Sub-crates reference workspace deps with `serde = { workspace = true }`. Keeps versions in sync automatically.
-
-### Polyglot — Turborepo / Nx over the top
-
-Turborepo and Nx do not care about language — they orchestrate any script. For a JS + Python + Go monorepo, use one of them as the task runner and let each language use its native package manager underneath.
+Python (uv/Poetry), Go (`go.work`), Rust (Cargo workspaces) shapes, and driving a polyglot repo with Turborepo or Nx: [references/language-workspaces.md](references/language-workspaces.md). Load it when the repo is not JS/TS-only.
 
 ## Incremental builds — the whole point
 
@@ -186,20 +138,7 @@ In a monorepo it is trivially easy for `apps/api` to import `apps/web/internal/u
 - **Nx tags + `@nx/enforce-module-boundaries`** — built-in for Nx.
 - **TypeScript path mapping** — only expose the public entry of a package (`@acme/ui` → `packages/ui/src/index.ts`), not internal paths.
 
-### Python
-
-- [`deptry`](https://github.com/fpgmaas/deptry) / [`import-linter`](https://import-linter.readthedocs.io/) — enforce layered architecture.
-- `pyproject.toml` `packages` field defines public surface.
-
-### Go
-
-- Package visibility enforced at language level (`internal/`).
-- [`go-arch-lint`](https://github.com/fe3dback/go-arch-lint) for declarative rules.
-
-### Rust
-
-- Language-level module visibility (`pub(crate)`, `pub(super)`).
-- Crate-level API is already explicit via `Cargo.toml` exports.
+Python (`deptry`, `import-linter`), Go (`internal/`, `go-arch-lint`) and Rust (module visibility) boundary tooling is in [references/language-workspaces.md](references/language-workspaces.md).
 
 **Rule of thumb**: if a new cross-package import lands, it should require a reviewer with ownership on both sides. Codify this via **CODEOWNERS** at path level.
 
@@ -229,9 +168,9 @@ Required reviewers from CODEOWNERS. A PR crossing boundaries needs both owners.
 Two versions of React, three versions of lodash — painful. Enforce **single version policy** with:
 
 - [`syncpack`](https://github.com/JamieMason/syncpack) for JS/TS — lint `package.json` versions, fix mismatches.
-- `resolutions` field in root `package.json` for pnpm / yarn.
+- pnpm: `overrides` in `pnpm-workspace.yaml` / root `package.json`, and **catalogs** (`catalog:` protocol, pnpm 9.5+) to declare each shared version once. `resolutions` is the Yarn field.
 - Workspace-level dep in Cargo workspaces.
-- `constraints.pro` in Yarn Berry for constraint-based checks.
+- Yarn Berry: `resolutions` and `constraints.pro` for constraint-based checks.
 
 ### Internal dependencies via workspace protocol
 
@@ -250,56 +189,11 @@ In a pnpm workspace, reference internal packages with `workspace:*`:
 
 ## Versioning and release
 
-Two main strategies:
+Prefer independent versioning with Changesets (JS/TS), Nx Release, or Release Please; fixed versioning only for tightly coupled small sets. Details and the Changesets workflow: [references/versioning-and-release.md](references/versioning-and-release.md).
 
-### Fixed versioning (lerna publish --fixed)
+## CI, migration and metrics
 
-All packages share a version. Every release bumps everyone. Simple but wasteful — a patch to `@acme/utils` forces `@acme/api` to bump.
-
-### Independent versioning (recommended)
-
-Each package has its own version. Bump only what changed.
-
-- **Changesets** (`@changesets/cli`) — the modern default for JS/TS. Each PR includes a `.changeset/*.md` declaring bump type and summary. On release, all pending changesets are consumed into a version bump + CHANGELOG.
-- **Nx Release** — Nx's built-in orchestrator.
-- **Release Please** — Google's automation; cross-language.
-
-Workflow (Changesets example):
-1. PR author runs `pnpm changeset` → creates a markdown file with bump type + notes.
-2. PR lands with the changeset file.
-3. "Release" PR is auto-generated when changesets accumulate, bumping versions and consolidating CHANGELOGs.
-4. Merging the Release PR publishes to the registry and tags.
-
-## Caching in CI
-
-Without a remote cache, monorepo CI is still slow. Setup:
-
-### GitHub Actions
-
-```yaml
-- uses: pnpm/action-setup@...
-- uses: actions/setup-node@...
-  with:
-    node-version-file: .nvmrc
-    cache: pnpm
-
-- name: Restore Turborepo cache
-  uses: actions/cache@...
-  with:
-    path: .turbo
-    key: turbo-${{ runner.os }}-${{ github.sha }}
-    restore-keys: |
-      turbo-${{ runner.os }}-
-
-- name: Run affected tasks
-  run: pnpm turbo run build test lint --filter="...[origin/main]"
-```
-
-Prefer Turborepo Remote Cache for real leverage — local runners share with CI.
-
-### GitLab CI
-
-Same shape with `cache:` blocks keyed by lockfile + workspace config. See [`gitlab-ci-workflows`](../gitlab-ci-workflows).
+Affected-graph CI needs full git history (`fetch-depth: 0` on GitHub Actions; `GIT_DEPTH: "0"` on GitLab) or the base ref fetched explicitly, otherwise `--filter="...[origin/main]"` and `nx affected` fail or select everything. Cache restore snippets, the polyrepo migration steps, and devex metrics: [references/ci-migration-and-metrics.md](references/ci-migration-and-metrics.md).
 
 ## Task definitions — make them stable
 
@@ -337,31 +231,6 @@ Rules:
 | Scripts that shell out to `turbo` inside other scripts | Recursive runner; wasted work |
 | No ADR for the monorepo decision | A year later nobody remembers why |
 
-## Migrating from polyrepo
-
-Minimum viable migration steps:
-
-1. **Single source repo** — merge repos with `git subtree` or `git-filter-repo` to preserve history.
-2. **Choose a task runner** — Turborepo for small / medium, Nx for larger / JS-heavy, Bazel only for very large polyglot.
-3. **Workspace layout** — `apps/`, `packages/`, `tools/`. Pick conventions and enforce.
-4. **One package manager** — pnpm strongly preferred over npm / yarn classic in 2025.
-5. **Shared tsconfig / eslint / prettier** at root; packages extend.
-6. **CODEOWNERS** + boundary lint rules.
-7. **CI uses affected-graph + remote cache** from day one.
-8. **ADR** documenting the decision and the cost model.
-
-First PR to land after migration: add a new shared package exercised by at least two apps, to prove the wiring.
-
-## Observability for a monorepo
-
-Unusual but relevant:
-- Track **build time per task per package** over time — regressions compound.
-- Track **cache hit rate** — falling hit rate means someone broke a cache key.
-- Track **PR CI time p50 / p95** — the core developer-productivity SLI.
-- Alert on **"build takes > N minutes"** — something regressed.
-
-See [`observability`](../observability) for SLO patterns; same logic applies to devex.
-
 ## Interaction with other skills
 
 - [`architecture-decision-records`](../architecture-decision-records) — monorepo vs polyrepo decision warrants an ADR.
@@ -391,7 +260,7 @@ Setup:
 
 Operating:
 
-- [ ] CI runs only affected packages on PRs (`--filter="...[origin/main]"` / `nx affected`).
+- [ ] CI runs only affected packages on PRs (`--filter="...[origin/main]"` / `nx affected`) with full-history checkout.
 - [ ] CI PR time p50 < 10 minutes; p95 < 20 minutes.
 - [ ] Cache hit rate tracked and > 70% for main-branch CI.
 - [ ] Boundary lint rules fail PRs that violate ownership.

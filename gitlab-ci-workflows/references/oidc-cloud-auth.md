@@ -6,7 +6,7 @@ This reference contains the detailed recipe linked from [`SKILL.md`](../SKILL.md
 
 ### AWS
 
-This job checks AWS identity through OIDC. For AWS infrastructure and deployments, use the PR and Terraform Cloud workflow in [terraform-iac-expert](../../terraform-iac-expert/SKILL.md).
+This job checks AWS identity through OIDC. For AWS infrastructure and deployments, use the PR and plan/apply workflow in [terraform-iac-expert](../../terraform-iac-expert/SKILL.md).
 
 ```yaml
 .aws-oidc: &aws-oidc

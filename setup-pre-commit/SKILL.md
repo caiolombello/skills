@@ -1,6 +1,6 @@
 ---
 name: setup-pre-commit
-description: Install and configure pre-commit hooks in a repo — fast, reliable, safe checks that run before every commit. Supports three ecosystems with a decision table — `pre-commit` (Python, language-agnostic, CI-friendly), `lefthook` (Go, fast, multi-language), Husky + lint-staged (JS/TS ecosystem). Use WHENEVER the user asks to (1) "add pre-commit hooks", "set up Husky", "set up lefthook", "configure lint-staged"; (2) add commit-time linting, formatting, typechecking, or test-running; (3) prevent bad commits from landing (secrets, format drift, broken builds); (4) enforce project conventions at commit time instead of relying on CI to catch them. Pairs with `git-hygiene` (commit discipline) and `project-rules-file` (convention definitions).
+description: Use when adding commit-time checks to a repo with pre-commit, lefthook, or Husky plus lint-staged, for formatting, linting, secret scanning, or blocking bad commits. Not for CI pipelines.
 ---
 
 <!-- Inspired by mattpocock/skills misc/setup-pre-commit (MIT). Expanded to be multi-ecosystem. See ../CREDITS.md -->
@@ -56,10 +56,12 @@ Generic starter suitable for most repos. Adjust language hooks to the stack.
 ```yaml
 # .pre-commit-config.yaml
 # Run on commit; run all hooks on all files with: pre-commit run --all-files
+# The `rev:` values were resolved on 2026-12-12 and will age. After copying this
+# file, run `pre-commit autoupdate` and review the diff; do not hand-edit revs.
 repos:
   # General hygiene
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -74,36 +76,39 @@ repos:
 
   # Secret detection
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.21.2
+    rev: v8.30.1
     hooks:
       - id: gitleaks
 
   # Markdown / Prose (optional)
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.42.0
+    rev: v0.50.1
     hooks:
       - id: markdownlint
         args: ['--disable', 'MD013']   # line-length
 
   # ---- Python stack ----
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.6.9
+    rev: v0.17.7
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: ['--fix']
       - id: ruff-format
 
   # ---- JS / TS stack ----
-  # - repo: https://github.com/pre-commit/mirrors-prettier
-  #   rev: v4.0.0-alpha.8
+  # The pre-commit/mirrors-prettier repo is archived; run Prettier as a local node hook.
+  # - repo: local
   #   hooks:
   #     - id: prettier
-  #       additional_dependencies:
-  #         - prettier@3.3.3
+  #       name: prettier
+  #       entry: prettier --write --ignore-unknown
+  #       language: node
+  #       additional_dependencies: ['prettier@<x.y.z>']   # pin the version your project uses
+  #       types_or: [javascript, jsx, ts, tsx, json, yaml, markdown, css]
 
   # ---- Terraform ----
   # - repo: https://github.com/antonbabenko/pre-commit-terraform
-  #   rev: v1.96.1
+  #   rev: v1.110.0
   #   hooks:
   #     - id: terraform_fmt
   #     - id: terraform_validate
@@ -111,7 +116,7 @@ repos:
 
   # ---- Shell scripts ----
   # - repo: https://github.com/shellcheck-py/shellcheck-py
-  #   rev: v0.10.0.1
+  #   rev: v0.11.0.1
   #   hooks:
   #     - id: shellcheck
 ```
@@ -142,8 +147,8 @@ In CI, run `pre-commit run --all-files --show-diff-on-failure`. Same config, sam
 ```bash
 # macOS
 brew install lefthook
-# Or via go install
-go install github.com/evilmartians/lefthook@latest
+# Or via go install (the module path is /v2; pin a released version, not @latest)
+go install github.com/evilmartians/lefthook/v2@<version>
 # Or via npm (for JS projects)
 npm i -D lefthook
 
@@ -166,7 +171,7 @@ pre-commit:
       glob: "*.{ts,tsx,json,md,yaml,yml}"
       stage_fixed: true     # re-stage after fix
     gitleaks:
-      run: gitleaks protect --staged --redact -v
+      run: gitleaks git --staged --redact -v     # `gitleaks protect` is deprecated
 
 pre-push:
   commands:
@@ -195,8 +200,7 @@ npx husky init                # creates .husky/ and adds "prepare": "husky"
 ```json
 {
   "*.{ts,tsx,js,jsx}": ["eslint --fix", "prettier --write"],
-  "*.{json,md,yaml,yml,css}": ["prettier --write"],
-  "*": ["prettier --ignore-unknown --write"]
+  "*.{json,md,yaml,yml,css}": ["prettier --write"]
 }
 ```
 
@@ -241,10 +245,15 @@ If a hook is too noisy on a legacy repo, fix the false positives via an allowlis
 
 ```toml
 # .gitleaks.toml
-[[rules.allowlist]]
+[extend]
+useDefault = true            # without this, a custom config REPLACES the built-in rules
+
+[[allowlists]]               # top-level allowlist (v8.25+); [[rules.allowlist]] is not valid here
 description = "Test fixtures"
 paths = ['''tests/fixtures/.*''']
 ```
+
+The pre-commit hook above runs `gitleaks git --pre-commit --redact --staged --verbose`. The older `gitleaks protect --staged` is deprecated and hidden in current releases; use `gitleaks git --staged` in custom hooks.
 
 ## Bypassing hooks
 
