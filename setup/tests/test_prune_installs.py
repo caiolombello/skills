@@ -51,5 +51,50 @@ class PruneInstallTests(unittest.TestCase):
                 self.assertEqual((target / "real-skill/private.txt").read_text(), "preserve")
 
 
+    def test_keep_set_reads_all_manifests_like_the_installer(self):
+        with tempfile.TemporaryDirectory(prefix="prune keep ") as folder:
+            base = Path(folder)
+            repo = base / "physical source"
+            scripts = repo / "install-manifests"
+            scripts.mkdir(parents=True)
+            shutil.copy2(ROOT / "install-manifests/prune-stale-installs.sh", scripts / "prune-stale-installs.sh")
+            # Installer parsing: inline comments, surrounding whitespace and CRLF.
+            (scripts / "codex-keep.txt").write_bytes(b"# always-on\r\n  kept-skill   # inline\r\n")
+            (scripts / "codex-on-demand.txt").write_text("on-demand-skill\n")
+            (scripts / "codex-keep.local.txt").write_text("local-skill\n")
+            (scripts / "codex-keep.local.example.txt").write_text("stale-skill\n")
+            names = ("kept-skill", "on-demand-skill", "local-skill", "stale-skill")
+            for name in names:
+                (repo / name).mkdir()
+                (repo / name / "SKILL.md").write_text("fixture\n")
+            # Run through a symlinked checkout path; links point at the physical repo.
+            alias = base / "alias"
+            alias.symlink_to(repo, target_is_directory=True)
+            script = alias / "install-manifests/prune-stale-installs.sh"
+            home = base / "home"
+
+            def prepare():
+                if home.exists():
+                    shutil.rmtree(home)
+                target = home / ".agents/skills"
+                target.mkdir(parents=True)
+                for name in names:
+                    (target / name).symlink_to(repo / name)
+                return target
+
+            target = prepare()
+            result = subprocess.run(["bash", str(script), "--home", str(home), "--apply"],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(sorted(p.name for p in target.iterdir()),
+                             ["kept-skill", "local-skill", "on-demand-skill"], result.stdout)
+
+            target = prepare()
+            result = subprocess.run(["bash", str(script), "--home", str(home), "--apply", "--codex-keep-only"],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(sorted(p.name for p in target.iterdir()), ["kept-skill", "local-skill"], result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
