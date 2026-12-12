@@ -1,6 +1,6 @@
 ---
 name: performance-optimization
-description: "Use when diagnosing measured performance regressions or performance budget/SLO risks across apps, APIs, databases, builds, and CI. Measure and profile before tuning; distinguish correctness failures."
+description: "Use when something is slow or a latency, throughput, or build-time budget or SLO is at risk, in apps, APIs, databases, builds, or CI. Measure and profile before tuning. Not for capacity planning or correctness bugs."
 ---
 
 <!-- Inspired by addyosmani/agent-skills performance-optimization (MIT). See ../CREDITS.md -->
@@ -25,7 +25,7 @@ Intuition is wrong often enough that the only useful bias is "I do not know the 
 ### When NOT to use
 
 - Code is not slow, there is no budget, and nobody is complaining. **Do not speculatively optimize.**
-- Capacity / scaling limits → [`observability`](../observability) for saturation / USE, [`deploy-safety`](../deploy-safety) for replica counts.
+- Capacity / scaling limits → [`observability`](../observability) for saturation / USE.
 - Correctness bug that happens to be slow → [`diagnose`](../diagnose) first; performance afterward.
 
 ## The workflow
@@ -87,117 +87,14 @@ Prevent regression:
 
 See [`observability`](../observability) for SLO + burn-rate patterns, [`test-driven-development`](../test-driven-development) for adding the guard test.
 
-## Frontend — Core Web Vitals
+## Domain references
 
-| Metric | Good | Needs improvement | Poor |
-|--------|------|-------------------|------|
-| **LCP** (Largest Contentful Paint) | ≤ 2.5s | ≤ 4.0s | > 4.0s |
-| **INP** (Interaction to Next Paint) | ≤ 200ms | ≤ 500ms | > 500ms |
-| **CLS** (Cumulative Layout Shift) | ≤ 0.1 | ≤ 0.25 | > 0.25 |
-| **TTFB** (Time to First Byte) | ≤ 800ms | ≤ 1800ms | > 1800ms |
+Load the one that matches the symptom from step 2:
 
-Measure at the 75th percentile of real users, not the mean.
-
-### Tools
-
-- **Chrome DevTools Performance panel** — flame graph of main thread, network waterfall.
-- **Lighthouse** — synthetic score, audits, opportunities.
-- **PageSpeed Insights** — Lighthouse + CrUX real-user data for the URL.
-- **WebPageTest** — connection / device simulation, repeat visits.
-- **[`web-vitals`](https://github.com/GoogleChrome/web-vitals) library** — RUM from the browser.
-- **Bundle analyzer** — `vite-plugin-visualizer`, `webpack-bundle-analyzer`.
-
-### Common wins
-
-- **Code-split routes.** Ship what the user needs on this page, not the entire SPA.
-- **Defer non-critical JS.** `<script defer>`, lazy-load below the fold.
-- **Preload the LCP image.** `<link rel="preload" as="image" href="...">`.
-- **Avoid layout thrash.** Batch DOM reads and writes. Use `IntersectionObserver` not scroll handlers.
-- **Self-host critical fonts.** Third-party font CDNs are unpredictable.
-- **Memoize expensive React renders** — but only ones measured to be expensive. Unnecessary `useMemo` is overhead.
-- **Virtualize long lists.** React Window, TanStack Virtual.
-- **Image format + `srcset`.** AVIF / WebP with fallback, explicit `width` / `height` to prevent CLS.
-
-### What NOT to do
-
-- Adding `React.memo` / `useMemo` / `useCallback` everywhere "just in case". It is overhead, not optimization.
-- Rewriting from React → Preact → Solid before measuring the actual bottleneck.
-- Obsessing about the Lighthouse score when RUM shows no real user impact.
-
-## Backend — latency and throughput
-
-### Signals to watch
-
-- **Latency**: p50, p95, p99 from a histogram. Never just mean — tail latency drives user pain.
-- **Throughput**: requests/sec a service sustains without regressing latency SLO.
-- **Saturation**: resource utilization at which quality breaks (CPU, memory, connection pool, I/O wait).
-- **Error rate**: 4xx, 5xx, timeouts. Errors under load are a perf problem.
-
-See [`observability`](../observability) for the four golden signals + SLO/burn-rate framework.
-
-### Profiling
-
-- **CPU profiler**: `py-spy`, `perf`, Go `pprof`, Node `--prof`, `clinic`, Java JFR. Flame graph gives you the hot path.
-- **Heap snapshot**: Chrome DevTools heap, `heapy`, Go `pprof` heap. Shows retained memory.
-- **Request tracing**: distributed traces (OpenTelemetry → Jaeger / Tempo / Honeycomb). Shows where the time goes across services.
-- **Continuous profiling**: [Pyroscope](https://pyroscope.io/), [Parca](https://www.parca.dev/), [Grafana Pyroscope](https://grafana.com/oss/pyroscope/) — always-on profiling in production.
-
-### Common wins
-
-- **Cache the hot read.** An hourly-consistent endpoint does not need per-request DB. Redis, Memcached, or an in-process LRU.
-- **Batch upstream calls.** Hundreds of sequential calls → one batched call. Saves both latency and connection pool pressure.
-- **Concurrent independent work.** `Promise.all`, `errgroup.Wait`, `asyncio.gather`. Sequential awaits on independent work is a common accidental serialization.
-- **Connection pooling**. Do not create a DB connection per request.
-- **Background async for non-critical work.** Write the response; enqueue the email / webhook / analytics.
-- **Streaming / incremental response.** 1MB JSON response → stream as NDJSON or use HTTP streaming.
-- **Compression** at the edge. Brotli > gzip for text.
-
-### Language-specific cold starts
-
-For serverless (Lambda, Cloud Run, Azure Functions):
-- **Keep the package small.** Every dependency is startup cost.
-- **Move init out of the handler.** Lazy-init what you do not always use; eager-init what you always use.
-- **Provisioned concurrency / min-instances** for latency-sensitive endpoints.
-- **Tune memory.** In Lambda, memory ~= CPU; more memory often means cheaper total cost.
-
-## Database
-
-The most common backend bottleneck. Measure, read query plans, index surgically.
-
-### Tools
-
-- `EXPLAIN (ANALYZE, BUFFERS)` in Postgres; `EXPLAIN ANALYZE` in MySQL; `explain()` in Mongo.
-- Slow query logs. Every RDBMS has one — enable in prod.
-- [`pg_stat_statements`](https://www.postgresql.org/docs/current/pgstatstatements.html) for Postgres — ranks queries by total time spent.
-- [`pghero`](https://github.com/ankane/pghero), `pt-query-digest` for MySQL.
-
-### Common wins
-
-- **Missing index on `WHERE` / `JOIN` / `ORDER BY` column.** Usually the answer.
-- **N+1 queries.** Load once, join or batch. ORM lazy loading is a classic trap.
-- **`SELECT *` on wide tables.** Pick the columns you need.
-- **Avoid `LIKE '%foo%'`** on non-trigram / non-FTS text. Use a search index.
-- **Denormalize aggregates** (materialized views, count columns) when reads vastly outnumber writes.
-- **Pagination** via keyset, not offset. `OFFSET 1_000_000` is expensive.
-- **Connection pool size tuned** — too few and you queue; too many and you starve the DB.
-- **Transactions around batch writes.** Ten inserts in one transaction can be 10x faster than ten separate ones.
-
-### Indexes have costs
-
-Every index slows writes and uses disk. Add indexes only for queries measured to need them. Audit and drop unused indexes (`pg_stat_user_indexes`).
-
-## Build and CI
-
-The forgotten bottleneck — developer productivity.
-
-### Common wins
-
-- **Incremental builds.** Vite, esbuild, Turbopack for JS. `tsc --incremental`. `mvn` incremental.
-- **Persistent caches in CI.** See [`github-actions-workflows`](../github-actions-workflows) + [`gitlab-ci-workflows`](../gitlab-ci-workflows) for cache patterns.
-- **Parallel test runs.** Most test runners support `--parallel` / `--shard`.
-- **Split test suites.** Unit in parallel, integration serial, e2e on merge only.
-- **Path filters in CI.** Do not re-run the full suite on a README change.
-- **Profile the build.** `TIMING=1 turbo run build`, `esbuild --metafile`, `webpack --profile`.
+- [`references/frontend.md`](references/frontend.md) — page load, interaction, layout shift, bundle size (Core Web Vitals thresholds, tools, common wins).
+- [`references/backend.md`](references/backend.md) — API latency, throughput, saturation, profiling, serverless cold starts.
+- [`references/database.md`](references/database.md) — slow queries, N+1, indexes, pagination, pools.
+- [`references/build-ci.md`](references/build-ci.md) — slow builds, tests, and CI pipelines.
 
 ## Cost as a perf signal
 
@@ -211,13 +108,7 @@ Slow systems are often expensive systems. When optimizing, watch for "this is fa
 
 Choose measurement and operational guardrails to fit the system, consequence, and performance claim. For a local CLI, script, build, or isolated code path, a repeatable local baseline and before/after measurement may be sufficient. Add production telemetry, CI benchmarks, an SLO, and regression alerts when the system is operated in production, the path is performance-sensitive, or its risk warrants those controls. Do not create infrastructure solely to satisfy this checklist.
 
-For a production user-facing service, the measurement stack will typically include:
-
-- A way to **profile** in development (DevTools, `py-spy`, `pprof`, `JFR`).
-- A way to **measure in production** (APM, OpenTelemetry, `web-vitals`).
-- A **benchmark harness** in CI for performance-sensitive code paths.
-- An **SLO** for the user-facing path.
-- A **regression alert** tied to the SLO burn rate.
+The Guard step lists the usual controls (CI benchmark, SLO, burn-rate alert); profiling in development and measurement in production (APM, OpenTelemetry, `web-vitals`) are the two measurement sources from step 1.
 
 Without evidence appropriate to the claim, do not make that claim. A bounded local measurement supports a conclusion about that environment and workload; claims about production user experience require suitable production evidence.
 
