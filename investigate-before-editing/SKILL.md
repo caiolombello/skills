@@ -1,6 +1,6 @@
 ---
 name: investigate-before-editing
-description: Use before editing code, adding dependencies, or inventing APIs in an unfamiliar or resumed codebase. Read conventions and definitions first; never guess signatures.
+description: Use before editing code, adding a dependency, or calling an API you have not verified in this session, in any repo, familiar or not. Read conventions and definitions first; never guess signatures.
 ---
 # investigate-before-editing
 
@@ -17,7 +17,7 @@ The goal is not to read the whole codebase. It is to read **enough** to avoid th
 1. **Never invent.** Every function, type, field, import path, config key, and environment variable the edit references must have been verified to exist in the repository or in the pinned dependency version — not guessed from memory.
 2. **Never introduce a new dependency, framework, or pattern** without first searching the repo for an existing equivalent.
 3. **Match the file's own style.** Indentation, quoting, line length, error handling, logging library — copy from the file being edited, not from your training data.
-4. **Read the file you are editing, end-to-end, before the first change** — not just the target lines.
+4. **Read the file you are editing before the first change.** Read it whole when it is under ~500 lines; otherwise read the target region plus its imports and callers.
 5. **Read the neighbouring files** (same directory, same package/module) to confirm the conventions generalize.
 6. **When in doubt about "how does this project do X?", search first, ask second, never guess.**
 
@@ -29,20 +29,19 @@ Before touching code, run a variant of this sequence. Skip stages only when they
 
 The user's request names something — a file, a function, a feature, a bug. Start there:
 
-- Read the named file in full (not just the mentioned function).
+- Read the named file (whole if under ~500 lines, otherwise the target region plus imports and callers).
 - If a symbol is named, locate it with search and read its definition plus one or two call sites.
 - If a feature is named but no symbol given, search for it by likely keywords and read the entry point.
 
 ### 2. Learn the repo shape
 
-Small, cheap checks:
+Small, cheap checks, only what the change needs:
 
-- **Root inventory** — `ls` of the repository root, plus any obvious top-level directories (`src/`, `lib/`, `pkg/`, `cmd/`, `app/`, `internal/`, `modules/`). You are looking for a mental map, not details.
-- **Package manifest** — `package.json`, `pyproject.toml` / `requirements.txt`, `go.mod`, `Cargo.toml`, `Gemfile`, `pom.xml`, `build.gradle`, `Makefile`. Tells you language(s), dependencies, scripts.
-- **Build + test scripts** — the manifest plus `Makefile` / `justfile` / `Taskfile` tell you how to run tests, lint, build. Do not invent commands; use what is defined.
-- **CI config** — `.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, etc. Shows you what is required to pass and in what order.
-- **Conventions docs** — `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `README.md`, `docs/architecture*`. If any exist, read them before coding.
-- **Lint / formatter config** — `.editorconfig`, `.prettierrc`, `eslint*`, `.rubocop.yml`, `pyproject.toml [tool.ruff]`, `rustfmt.toml`. Governs surface style.
+- **Root inventory** — `ls` the repository root and obvious source directories for a mental map.
+- **Manifest and scripts** — `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Makefile`/`justfile` and the like: language, dependencies, and the real build/test/lint commands. Do not invent commands.
+- **CI config** — what must pass and in what order.
+- **Conventions docs** — `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `README.md`, `docs/architecture*`: read before coding.
+- **Lint / formatter config** — `.editorconfig` and tool configs govern surface style.
 
 ### 3. Learn how the project does this kind of thing
 
@@ -77,11 +76,7 @@ Before creating a helper, check if one already exists:
 
 ### 6. Confirm build/test commands
 
-Before running verification:
-
-- Look at the manifest / Makefile / CI to find the project's real `build`, `test`, `lint`, `typecheck` commands.
-- Use those commands. Do not substitute a generic one.
-- If the project uses a custom runner (e.g., `bazel`, `pants`, `nx`, `turbo`), use it.
+Use the project's real `build`, `test`, `lint`, `typecheck` commands (manifest, Makefile, CI, or a custom runner such as `bazel`, `nx`, `turbo`), never a generic substitute.
 
 ## How much investigation is "enough"
 
@@ -89,7 +84,7 @@ Scale investigation to change size:
 
 | Change | Minimum investigation |
 |---|---|
-| Rename, typo fix, comment | Read the file. |
+| Rename, typo fix, comment | Read the file (or the target region of a large one). |
 | Small bug fix in one function | Read the file + one or two callers. |
 | New feature inside existing module | Read the module's files + one sibling feature for shape. |
 | New module / package | Repo shape + nearest sibling module + conventions doc. |
@@ -132,7 +127,7 @@ Real repos often have two styles (legacy vs new). When that happens:
 
 Before the first `Edit` / `Write`:
 
-- [ ] The file being edited has been read fully.
+- [ ] The file being edited has been read (whole if under ~500 lines, otherwise the target region plus imports and callers).
 - [ ] The immediate neighbours (same directory) have been scanned.
 - [ ] The nearest existing analogue of what I am adding has been located and read.
 - [ ] Every external API being called has been verified to exist at the pinned version.
