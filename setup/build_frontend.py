@@ -1,20 +1,28 @@
 #!/usr/bin/env python3
 """Synchronize the versioned frontend bundle; preview/check by default."""
+import sys
+
+sys.dont_write_bytecode = True
 import argparse
 import json
 from pathlib import Path
 import shutil
 import tempfile
 
+# Interpreter caches, .DS_Store and node_modules appear after running or
+# developing bundled scripts; they are never payload (same rule as install.py).
+from install import IGNORE as CACHE, walk
+
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ("frontend-design", "frontend-development", "ai-interface-design")
-# Interpreter caches appear after running bundled scripts; they are never payload.
-CACHE = shutil.ignore_patterns("__pycache__", "*.pyc")
+
+
+def entries(tree):
+    return list(walk(tree)) if tree.is_dir() and not tree.is_symlink() else []
 
 
 def payload(tree):
-    return {p.relative_to(tree): p.read_bytes() for p in tree.rglob("*")
-            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"}
+    return {p.relative_to(tree): p.read_bytes() for p in entries(tree) if p.is_file()}
 
 
 def main():
@@ -27,7 +35,7 @@ def main():
         source = ROOT / name
         destination = package / "skills" / name
         for tree in (source, destination):
-            if tree.is_symlink() or any(p.is_symlink() for p in tree.rglob("*")):
+            if tree.is_symlink() or any(p.is_symlink() for p in entries(tree)):
                 raise SystemExit(f"Bundle tree contains symlink; inspect separately: {tree}")
         expected = payload(source)
         actual = payload(destination)

@@ -2,8 +2,10 @@
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +67,36 @@ class BundleTests(unittest.TestCase):
             self.assertNotIn(path.name, {"hooks.json", ".mcp.json", "mcp.json", ".app.json"})
         for name in names:
             self.assertTrue((PACKAGE / "skills" / name / "SKILL.md").is_file())
+
+
+    def test_generated_folders_are_ignored_in_a_temporary_tree(self):
+        with tempfile.TemporaryDirectory(prefix="bundle tree ") as folder:
+            root = Path(folder)
+            (root / "setup").mkdir()
+            for name in ("build_frontend.py", "install.py"):
+                shutil.copy2(ROOT / "setup" / name, root / "setup" / name)
+            (root / "LICENSE").write_text("license\n")
+            for name in ("frontend-design", "frontend-development", "ai-interface-design"):
+                (root / name / "scripts").mkdir(parents=True)
+                (root / name / "SKILL.md").write_text(name + "\n")
+            source = root / "frontend-design"
+            (source / "node_modules/.bin").mkdir(parents=True)
+            (source / "node_modules/.bin/tool").symlink_to(root / "absent")
+            (source / "scripts/__pycache__").mkdir()
+            (source / "scripts/__pycache__/lint.cpython-39.pyc").write_bytes(b"cache")
+            (source / ".DS_Store").write_bytes(b"finder")
+            run = lambda *args: subprocess.run([sys.executable, str(root / "setup/build_frontend.py"), *args],
+                                               capture_output=True, text=True)
+            self.assertNotEqual(run().returncode, 0)
+            applied = run("--apply")
+            self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+            checked = run()
+            self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+            bundled = root / "plugins/caio-frontend/skills/frontend-design"
+            self.assertTrue((bundled / "SKILL.md").is_file())
+            for generated in ("node_modules", "scripts/__pycache__", ".DS_Store"):
+                self.assertFalse((bundled / generated).exists(), generated)
+            self.assertFalse((root / "setup/__pycache__").exists())
 
 
 if __name__ == "__main__":
