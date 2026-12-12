@@ -1,6 +1,6 @@
 ---
 name: awscli-workflows
-description: Use when running the AWS CLI for inventory, diagnosis or verification with an explicit profile and Region. Infrastructure changes go through Terraform, not the CLI (see terraform-iac-expert).
+description: Use whenever running the AWS CLI, for inventory, diagnosis, verification, or an authorized incident-time change, always with an explicit profile and Region. Routine infrastructure changes go through Terraform, not the CLI (see terraform-iac-expert).
 ---
 # awscli-workflows
 

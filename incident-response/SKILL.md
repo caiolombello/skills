@@ -154,7 +154,7 @@ Do not announce root cause until confirmed. "We are seeing DB CPU at 100%" is a 
 Mark resolved only when:
 
 - [ ] The original symptom is gone (verify with the alert, the dashboard, a real request, or a synthetic check).
-- [ ] Monitoring for the symptom has been stable for a period agreed with the IC, at least as long as the longest alert window that fired.
+- [ ] Monitoring for the symptom has been stable for a period agreed with the IC: at least long enough for the short window of the alert that fired to clear and stay clear (typically 15-30 min for a fast-burn page), longer for slow-burn alerts.
 - [ ] The mitigation is durable, or a follow-up is scheduled to make it durable.
 - [ ] Customer-facing comm says "Resolved" with a clear mitigation note.
 
@@ -210,7 +210,7 @@ Assume everyone acted in good faith with the information they had. **Ask "what s
 
 - Every action has an **owner** and a **due date**. Orphan actions do not ship.
 - Actions are **tracked in the issue tracker**, not only in the postmortem doc.
-- Prefer **systemic** actions over **procedural** ones. Turn reproducible recurring failures into meaningful tests/lint/tool checks when possible; use a short instruction/example for missing context or judgment.
+- Prefer **systemic** actions over **procedural** ones. Turn reproducible recurring failures into meaningful tests/lint/tool checks when possible; use a short instruction/example for missing context or judgment. CI changes and history-wide audits still need their own scope/authorization.
 - Split **repeat-prevention** (systemic) from **impact-reduction** (faster detection, faster mitigation). Both matter.
 
 ## Solo-on-call mode

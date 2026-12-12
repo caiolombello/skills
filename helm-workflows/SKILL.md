@@ -27,7 +27,7 @@ Run `helm version` first; flags differ and a pasted command may fail on the othe
 | Roll back automatically on failed upgrade | `--atomic` | `--rollback-on-failure` |
 | Replace resources instead of patching | `--force` | `--force-replace` |
 | Wait for readiness | `--wait` | `--wait[=watcher\|hookOnly\|legacy]` (bare `--wait` is `watcher`; omitted is `hookOnly`) |
-| Adopt resources created outside Helm | add ownership label/annotations by hand | `--take-ownership` (or by hand) |
+| Adopt resources created outside Helm | `--take-ownership` (3.17+), or add ownership label/annotations by hand | `--take-ownership` (or by hand) |
 
 Verify any other flag with `helm <command> --help` for the installed version. In Helm 4, `helm plugin install` verifies plugin signatures by default; follow the plugin's own README if an install is rejected.
 
@@ -125,7 +125,7 @@ Rollback is a real release (it bumps the revision). Monitor after rollback just 
 | `release has no deployed releases` | No revision is currently marked deployed | Inspect `helm status`/`helm history` and live resource ownership first. If this was an initial install, decide whether to clean up any created resources under a scoped recovery plan; do not assume uninstall/reinstall is harmless. |
 | `UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress` | Previous operation may still be running or the release is left in a pending state | Stop concurrent writers. Inspect `helm status <release> -n <namespace>`, `helm history <release> -n <namespace>`, workload/job status, and scoped Kubernetes events. If a prior deployed revision exists and is known healthy, use supported `helm rollback <release> <revision> -n <namespace> --wait` and monitor it. Preserve Helm's release Secrets; do not edit or delete them as routine recovery. |
 | `context deadline exceeded` | `--wait` timed out | Check readiness probes; check events; raise `--timeout` only if justified by workload size. |
-| `invalid ownership metadata; ... missing key "app.kubernetes.io/managed-by": must be set to "Helm"` (or `meta.helm.sh/release-name`) | Resource exists but was created outside this release | Adopt it: set label `app.kubernetes.io/managed-by=Helm` and annotations `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace` on the live object (or use `--take-ownership` on Helm 4), then re-run the diff. Do not delete and recreate a production resource to get past this. |
+| `invalid ownership metadata; ... missing key "app.kubernetes.io/managed-by": must be set to "Helm"` (or `meta.helm.sh/release-name`) | Resource exists but was created outside this release | Adopt it: set label `app.kubernetes.io/managed-by=Helm` and annotations `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace` on the live object (or use `--take-ownership` on Helm 3.17+ / Helm 4), then re-run the diff. Do not delete and recreate a production resource to get past this. |
 
 If no healthy revision exists or the release remains pending, treat recovery as an incident: stop automation that could mutate the release, preserve release storage and evidence, capture Helm/Kubernetes versions and status/history, and consult the matching Helm-version documentation or support path. Any manual release-storage repair requires a case-specific recovery plan, verified backup, explicit authorization, and post-recovery status/history validation; there is no generic safe secret-edit/delete command.
 

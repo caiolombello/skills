@@ -1,6 +1,6 @@
 ---
 name: throwaway-prototype
-description: Use to answer one design question with disposable code before committing to it - a runnable script for state-machine or business-logic questions, or several radically different UI variants on one route. Not production code (see frontend-development) and not a polished design (see frontend-design).
+description: Use to answer one design question with disposable code before committing to it - a runnable script for state-machine or business-logic questions, or several radically different UI variants on one route. Not production code, and not a polished design (see frontend-design).
 ---
 
 <!-- Inspired by mattpocock/skills engineering/prototype (MIT). Expanded. See ../CREDITS.md -->

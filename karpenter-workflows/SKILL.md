@@ -1,6 +1,6 @@
 ---
 name: karpenter-workflows
-description: Use when designing, installing, tuning or troubleshooting Karpenter NodePools and EC2NodeClass, including consolidation, drift, disruption budgets, spot vs on-demand, and pending pods caused by node supply. Not for generic pod scheduling.
+description: Use when designing, installing, tuning or troubleshooting Karpenter NodePools and EC2NodeClass, including consolidation, drift, disruption budgets, spot vs on-demand, pending pods caused by node supply, and replacing Cluster Autoscaler. Not for generic pod scheduling.
 ---
 
 # Karpenter Workflows

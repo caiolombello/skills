@@ -1,6 +1,6 @@
 ---
 name: terraform-iac-expert
-description: Use when changing Terraform code or AWS infrastructure through IaC. Covers module design, state, validation, PR plans and the apply workflow. Not for read-only AWS inventory (use awscli-workflows).
+description: Use when changing Terraform/OpenTofu code or AWS infrastructure through IaC. Covers module design, state, validation, PR plans and the apply workflow. Not for read-only AWS inventory (use awscli-workflows).
 ---
 # Terraform IaC Expert
 

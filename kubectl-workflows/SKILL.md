@@ -223,7 +223,7 @@ Never use `--all` on writes (`delete --all`, `apply --all`) without explicit use
 - `kubectl get secret <name> -o yaml` exposes base64 values to the agent context. Avoid unless needed.
 - `kubectl get secret <name> -o jsonpath='{.data.<key>}' | base64 -d` decodes on purpose — handle as if it were plaintext from the start.
 - Never pass a real secret as an argument (`kubectl create secret --from-literal=KEY=<value>`): it lands in shell history and the process list. Creating the Secret with `kubectl create secret` also persists the value in the cluster API, so it is not an agent-blind path whatever the source of the value.
-- Prefer External Secrets / Secrets Store CSI Driver / SOPS-sealed secrets over manually created `Secret` objects. When a Secret must be created by hand, use the approved secret workflow for the credential's owner in [pass-cli-secrets](../pass-cli-secrets/SKILL.md), which routes by owner and keeps values out of the agent context.
+- Prefer External Secrets / Secrets Store CSI Driver / SOPS-sealed secrets over manually created `Secret` objects. When a Secret must be created by hand, the user runs the command in their own terminal, feeding the value from the store that owns the credential through stdin or a protected file (`--from-file=KEY=/dev/stdin`); [pass-cli-secrets](../pass-cli-secrets/SKILL.md) covers store routing by owner and keeping values out of the agent context.
 
 ## Debugging and exec
 

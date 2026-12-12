@@ -11,15 +11,7 @@ Load when writing the metadata part of a Dockerfile (OCI labels, annotations, `S
 
 ## Rules embedded in the reference Dockerfile
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["python", "-c", "import urllib.request,sys; sys.exit(0) if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status==200 else sys.exit(1)"]
-
-EXPOSE 8000
-
-ENTRYPOINT ["python", "-m", "src.main"]
-```
-
-Rules embedded in that structure:
+The rules behind the reference Dockerfile in `SKILL.md`, plus the labels block below:
 
 - `# syntax=docker/dockerfile:1` at top enables cache mounts, secret mounts, heredocs.
 - `FROM ... @sha256:<digest>` pins exactly.
@@ -28,7 +20,7 @@ Rules embedded in that structure:
 - Deps copied **before** source (cache survives source edits).
 - `&& rm -rf /var/lib/apt/lists/*` and `--no-install-recommends` keep layer small when apt is used.
 - Multi-stage: build deps never reach runtime.
-- `ARG VERSION/REVISION/BUILD_DATE` + `LABEL org.opencontainers.image.*` put provenance on the image, queryable via `docker inspect` and most registries.
+- `ARG VERSION/REVISION/BUILD_DATE` + `LABEL org.opencontainers.image.*` (see the block below) put provenance on the image, queryable via `docker inspect` and most registries.
 - `COPY --chown=<user>:<group>` when switching `USER` later, so files are readable by the runtime user without `RUN chown` (which would add a layer and duplicate the copied bytes).
 - `ENV` set in the final stage only with runtime-needed vars; no secrets.
 - `USER nonroot` (or explicit numeric uid) before `ENTRYPOINT`.

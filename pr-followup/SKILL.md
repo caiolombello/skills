@@ -1,6 +1,6 @@
 ---
 name: pr-followup
-description: "Use when the user asks to monitor, watch, babysit, or follow up on a PR/MR through checks and review. Opening a PR alone does not start this workflow or authorize merge."
+description: "Use when the user asks to monitor, watch, babysit, follow up on, or merge a PR/MR: checks, review feedback, and merge readiness. Opening a PR alone does not start this workflow or authorize merge."
 ---
 
 # PR Follow-up

@@ -166,7 +166,7 @@ Use what the client offers: library-doc fetchers (see [`docs-verified-coding`](.
 
 ## Confusion and planning
 
-When sources conflict, requirements are missing, or a multi-step task needs a plan, follow [`llm-coding-discipline`](../llm-coding-discipline) (section 2, "Manage confusion actively"): name the conflict, present options, do not silently pick or invent requirements.
+When sources conflict, requirements are missing, or a multi-step task needs a plan, follow [`llm-coding-discipline`](../llm-coding-discipline) (section 2, "Manage confusion actively", and "Goal-driven execution" for the plan itself): name the conflict, present options, do not silently pick or invent requirements.
 
 ## Anti-patterns
 

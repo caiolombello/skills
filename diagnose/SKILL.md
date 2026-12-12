@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: Use when tests fail, builds break, behavior is wrong/flaky/slow, a regression appears. Reproduce when feasible; otherwise analyze captured evidence with clearly qualified hypotheses.
+description: Use when tests fail, builds break, behavior is wrong/flaky/slow, a regression appears, or a fix is about to land without evidence of the cause. Reproduce when feasible; otherwise analyze captured evidence with clearly qualified hypotheses.
 ---
 <!-- Inspired by mattpocock/skills engineering/diagnose (MIT) and addyosmani/agent-skills debugging-and-error-recovery (MIT). See ../CREDITS.md -->
 

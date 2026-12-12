@@ -94,7 +94,8 @@ Auto-sync was disabled by the step above. After the incident, fix the cause in g
 ### 3.2 Add capacity
 
 ```bash
-# With an HPA, raise its floor; patching Deployment replicas would be overridden
+# With an HPA, raise its floor; patching Deployment replicas would be overridden.
+# minReplicas cannot exceed maxReplicas: check `kubectl get hpa` and raise maxReplicas in the same patch if needed.
 kubectl --context <verified-cluster-context> --namespace <verified-namespace> patch hpa <verified-hpa> -p '{"spec":{"minReplicas":12}}'
 # Without an HPA:
 kubectl --context <verified-cluster-context> --namespace <verified-namespace> scale deployment <verified-deployment> --replicas=12

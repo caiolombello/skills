@@ -90,7 +90,7 @@ Offer explicit safe options:
 1. Open PR/MR — use `pr-workflow`.
 2. Commit remaining changes — only if the user asked for commits.
 3. Keep branch/worktree for later.
-4. Merge locally — only if requested and safe: fast-forward only (see [`git-hygiene`](../git-hygiene)), not into a protected branch, and tests green on the merged result.
+4. Merge locally — only if requested and safe: fast-forward, or `--no-ff` when the project prefers merge commits (see [`git-hygiene`](../git-hygiene)), not into a protected branch, and tests green on the merged result.
 
 Do not push, merge, delete, or clean up just because the branch is finished.
 Do not offer discard as a routine completion choice. Discuss discard only when

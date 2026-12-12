@@ -1,6 +1,6 @@
 ---
 name: project-rules-file
-description: "Use when creating, auditing, or trimming a project rules file (AGENTS.md, CLAUDE.md, .cursor/rules) or REVIEW.md. Keep only verified facts; no personal preferences or secrets."
+description: "Use when creating, auditing, or trimming agent rules files (AGENTS.md, CLAUDE.md, .cursor/rules; project or global) or REVIEW.md. Keep verified context concise, preserve existing user preferences and authorization boundaries, and keep secrets out."
 ---
 
 <!-- Inspired by addyosmani/agent-skills context-engineering (MIT). See ../CREDITS.md -->

@@ -80,7 +80,7 @@ Highlights:
 - `workflow.rules` controls when the whole pipeline runs. Prevents the classic "duplicate pipeline on branch + MR" problem.
 - `lint` and `unit-test` install dependencies from the lockfile in their own job; the optional package-store cache only improves download speed and is not a required handoff.
 - Images pinned with `@sha256:<digest>` (paste the real digest).
-- `interruptible: true` lets a fresh push cancel an in-flight pipeline on the same MR.
+- Add `interruptible: true` under `default:` (see [references/reuse-and-layout.md](references/reuse-and-layout.md)) so a fresh push cancels an in-flight pipeline on the same MR.
 - Cache key is file-hash-based; invalidates automatically when the lockfile changes.
 
 ## `rules:` — the new way

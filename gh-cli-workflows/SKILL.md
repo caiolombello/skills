@@ -164,6 +164,8 @@ Read the value from stdin so it never appears in argv (`ps`, shell history). `gh
 
 ```bash
 # <secret-stdout-command>: your secret store's stdout-only retrieval; see ../pass-cli-secrets
+# pipefail: a failed retrieval must fail the pipeline instead of piping an empty value
+set -o pipefail
 <secret-stdout-command> | gh secret set MY_TOKEN
 
 # or from a protected file

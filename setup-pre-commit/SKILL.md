@@ -171,7 +171,7 @@ pre-commit:
       glob: "*.{ts,tsx,json,md,yaml,yml}"
       stage_fixed: true     # re-stage after fix
     gitleaks:
-      run: gitleaks git --staged --redact -v     # `gitleaks protect` is deprecated
+      run: gitleaks git --pre-commit --staged --redact -v     # `gitleaks protect` is deprecated
 
 pre-push:
   commands:

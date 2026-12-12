@@ -194,7 +194,7 @@ Required:
 
 - `apply` only on protected branches and through a controlled workflow
 - Prefer human approval for `apply` in `stg` / `prd`
-- For AWS in every environment, open a PR, review the speculative plan in the affected HCP Terraform workspace and apply exclusively through its authorized workflow. Use the AWS CLI to inspect and verify the target.
+- For AWS in every environment, open a PR, review the speculative plan in the affected HCP Terraform workspace and apply exclusively through its authorized workflow; the only bypass is the live-incident exception in the workflow policy in `SKILL.md`. Use the AWS CLI to inspect and verify the target.
 
 ### Policy as Code
 

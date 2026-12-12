@@ -17,7 +17,7 @@ This skill is GitHub-specific. General concepts (stages, gates, artifact promoti
 5. **Never put untrusted `${{ }}` expressions inside `run:` scripts** (script injection); pass them through `env:`.
 6. **Cache aggressively.** Every second of CI is paid in developer time and actions minutes.
 7. **One workflow file per concern.** Giant workflows with 20 jobs are unreadable; small workflows compose cleanly.
-8. **Reusable workflows for cross-repo reuse**, composite actions for small DRY blocks, and pass secrets explicitly, never `secrets: inherit` across repos or orgs.
+8. **Reusable workflows for cross-repo reuse**, composite actions for small DRY blocks, and pass secrets explicitly; `secrets: inherit` hands over every secret, so never use it across orgs and avoid it outside one trusted org.
 
 ## File layout
 
