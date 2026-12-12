@@ -10,278 +10,32 @@ This skill covers safe **authoring** and safe **operation** of Helm releases. Un
 
 ## Golden rules
 
-1. **`helm template | kubectl diff` before every upgrade.** Read what changes *before* applying it, just like `terraform plan`.
-2. **Pin chart versions.** Never `helm install foo bitnami/foo` without `--version`. Chart upstreams change API.
+1. **Run `helm diff upgrade` before every non-trivial upgrade.** Read what changes *before* applying it, just like `terraform plan`. `helm template | kubectl diff` is not a substitute: it misses hooks, `lookup` results, and the live release state.
+2. **Pin chart versions.** Never `helm install foo <repo>/foo` without `--version`. Chart upstreams change API.
 3. **Pin image tags by digest** inside values. Tags are mutable.
 4. **Values are a tree, not a pile.** Environment-specific values overlay the base — do not fork.
 5. **Never store secrets in `values.yaml`**. Use `helm-secrets`, External Secrets, SOPS-encrypted values, or a secret manager (see [`pass-cli-secrets`](../pass-cli-secrets)).
 6. **`helm upgrade` is destructive by default.** Deletions in templates translate to deletions in prod.
 7. **Charts are contracts.** A chart you publish has users; treat breaking changes with semver + deprecation notes.
 
-## Chart anatomy
+## Helm 3 vs Helm 4
 
-```
-mychart/
-├── Chart.yaml              # metadata: name, version, appVersion, dependencies
-├── values.yaml             # documented defaults — the public API of the chart
-├── values.schema.json      # (optional) JSON Schema for validation
-├── templates/
-│   ├── _helpers.tpl        # named templates, label helpers
-│   ├── deployment.yaml
-│   ├── service.yaml
-│   ├── ingress.yaml
-│   ├── hpa.yaml
-│   ├── serviceaccount.yaml
-│   ├── configmap.yaml
-│   ├── pdb.yaml
-│   ├── networkpolicy.yaml
-│   ├── tests/
-│   │   └── test-connection.yaml
-│   └── NOTES.txt
-├── charts/                 # subchart dependencies (vendored via `helm dep update`)
-└── README.md
-```
+Run `helm version` first; flags differ and a pasted command may fail on the other major.
 
-## `Chart.yaml` — version discipline
+| Need | Helm 3 | Helm 4 |
+|------|--------|--------|
+| Roll back automatically on failed upgrade | `--atomic` | `--rollback-on-failure` |
+| Replace resources instead of patching | `--force` | `--force-replace` |
+| Wait for readiness | `--wait` | `--wait[=watcher\|hookOnly\|legacy]` (bare `--wait` is `watcher`; omitted is `hookOnly`) |
+| Adopt resources created outside Helm | add ownership label/annotations by hand | `--take-ownership` (or by hand) |
 
-```yaml
-apiVersion: v2                         # always v2 (Helm 3+)
-name: api
-description: The api service.
-type: application                       # or 'library'
-version: 1.7.2                          # chart version — bump on every change to templates/values
-appVersion: "2025.04.18"                # the app being packaged; free-form, prefer pinned
-kubeVersion: ">=1.28.0"                 # minimum supported K8s
-home: https://github.com/example/api
-sources: [https://github.com/example/api]
-maintainers:
-  - name: Platform Team
-    email: platform@example.com
+Verify any other flag with `helm <command> --help` for the installed version. In Helm 4, `helm plugin install` verifies plugin signatures by default; follow the plugin's own README if an install is rejected.
 
-dependencies:                           # subcharts
-  - name: postgresql
-    version: 14.3.1
-    repository: https://charts.bitnami.com/bitnami
-    condition: postgresql.enabled
+## Chart authoring
 
-annotations:
-  artifacthub.io/changes: |
-    - kind: fixed
-      description: probe endpoints now match container port
-```
+Chart layout, `Chart.yaml`, `values.yaml` and schema, templates, labels, the `checksum/config` trick, subcharts and library charts are in [references/chart-authoring.md](references/chart-authoring.md). Load it when creating or changing a chart.
 
-### Semver for charts
-
-- **Major**: backwards-incompatible value changes (renamed keys, removed features). Users must read release notes.
-- **Minor**: new features, backwards-compatible value additions.
-- **Patch**: template fixes, doc changes, defaults tweaks without schema change.
-
-Breaking a key means: any user's existing `values.yaml` stops working. Rename carefully, document migrations in the release notes.
-
-## `values.yaml` — the public API of your chart
-
-`values.yaml` is the chart's public API. Think of it as a schema.
-
-### Structure
-
-```yaml
-# values.yaml — documented defaults
-
-image:
-  registry: registry.example.com
-  repository: api
-  # Use immutable image digest in environment overlays; keep a sensible tag here.
-  tag: "2025.04.18"
-  pullPolicy: IfNotPresent
-  pullSecrets: []
-
-replicaCount: 3
-
-service:
-  type: ClusterIP
-  port: 80
-  targetPort: 8080
-
-ingress:
-  enabled: false
-  className: nginx
-  annotations: {}
-  hosts: []
-  tls: []
-
-resources:
-  requests:
-    cpu: 100m
-    memory: 256Mi
-  limits:
-    memory: 512Mi               # no CPU limit by default; see rationale in README
-
-podDisruptionBudget:
-  enabled: true
-  minAvailable: 1
-
-autoscaling:
-  enabled: false
-  minReplicas: 3
-  maxReplicas: 10
-  targetCPUUtilizationPercentage: 75
-
-networkPolicy:
-  enabled: true
-  allow:
-    - namespaceSelector: { matchLabels: { role: ingress } }
-
-podSecurityContext:
-  runAsNonRoot: true
-  runAsUser: 10001
-  fsGroup: 10001
-  seccompProfile: { type: RuntimeDefault }
-containerSecurityContext:
-  allowPrivilegeEscalation: false
-  readOnlyRootFilesystem: true
-  capabilities: { drop: [ALL] }
-
-probes:
-  startup:
-    httpGet: { path: /healthz/live, port: http }
-    failureThreshold: 30
-    periodSeconds: 5
-  liveness:
-    httpGet: { path: /healthz/live, port: http }
-    periodSeconds: 10
-    failureThreshold: 6
-  readiness:
-    httpGet: { path: /healthz/ready, port: http }
-    periodSeconds: 5
-    failureThreshold: 3
-
-config:                          # app-level env-vars the user can override
-  LOG_LEVEL: info
-  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4317
-
-# Never defaults for secrets. Users provide via helm-secrets / External Secrets.
-# secretRefs: []
-
-# Subchart value overrides
-postgresql:
-  enabled: false
-  auth:
-    existingSecret: api-postgres-auth
-```
-
-### Rules
-
-- **Every key is documented by a comment.** If a key has no doc, a user will misconfigure it.
-- **Group related keys.** `image.*`, `resources.*`, `probes.*`.
-- **Sensible defaults for dev; safe defaults for prod.** Secure by default: `runAsNonRoot: true`, `networkPolicy.enabled: true`.
-- **No secrets in defaults.** Never.
-- **`values.schema.json`** for type validation when the chart is published.
-
-### `values.schema.json`
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "type": "object",
-  "required": ["image"],
-  "properties": {
-    "image": {
-      "type": "object",
-      "required": ["repository"],
-      "properties": {
-        "repository": { "type": "string", "minLength": 1 },
-        "tag":        { "type": "string" },
-        "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
-      }
-    },
-    "replicaCount": { "type": "integer", "minimum": 0 }
-  }
-}
-```
-
-`helm install` fails early on schema violation. Fast feedback beats a broken deploy.
-
-## Templates — the discipline
-
-### Standard labels + selectors
-
-Use the [Helm standard label set](https://helm.sh/docs/chart_best_practices/labels/):
-
-```yaml
-# templates/_helpers.tpl
-{{- define "api.labels" -}}
-helm.sh/chart: {{ include "api.chart" . }}
-{{ include "api.selectorLabels" . }}
-app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
-app.kubernetes.io/managed-by: {{ .Release.Service }}
-app.kubernetes.io/part-of: {{ .Values.partOf | default "platform" }}
-{{- end -}}
-
-{{- define "api.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "api.name" . }}
-app.kubernetes.io/instance: {{ .Release.Name }}
-{{- end -}}
-```
-
-**Selector labels must be immutable across upgrades.** If you change `app.kubernetes.io/instance` across upgrades, Helm cannot match existing Pods and an upgrade rewrites everything. Pin `selectorLabels` and add more labels to `labels`.
-
-### Deployment template essentials
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: {{ include "api.fullname" . }}
-  labels: {{- include "api.labels" . | nindent 4 }}
-spec:
-  replicas: {{ .Values.replicaCount }}
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 25%
-      maxUnavailable: 0
-  revisionHistoryLimit: 10
-  selector:
-    matchLabels: {{- include "api.selectorLabels" . | nindent 6 }}
-  template:
-    metadata:
-      labels: {{- include "api.labels" . | nindent 8 }}
-      annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-    spec:
-      serviceAccountName: {{ include "api.serviceAccountName" . }}
-      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      terminationGracePeriodSeconds: 30
-      containers:
-        - name: api
-          image: "{{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
-          ports:
-            - name: http
-              containerPort: {{ .Values.service.targetPort }}
-          startupProbe: {{- toYaml .Values.probes.startup | nindent 12 }}
-          livenessProbe: {{- toYaml .Values.probes.liveness | nindent 12 }}
-          readinessProbe: {{- toYaml .Values.probes.readiness | nindent 12 }}
-          resources: {{- toYaml .Values.resources | nindent 12 }}
-          env:
-            {{- range $k, $v := .Values.config }}
-            - name: {{ $k }}
-              value: {{ $v | quote }}
-            {{- end }}
-```
-
-### The `checksum/config` trick
-
-```
-checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-```
-
-Forces the Deployment to roll when the ConfigMap content changes. Without it, a `helm upgrade` that only changes config leaves pods running old config. Apply to every ConfigMap and Secret the Pod consumes.
-
-### `helpers.tpl` hygiene
-
-Name helpers with the chart name prefix (`api.name`, `api.fullname`). Prevents subchart collisions. Use `include` not `template` so Helm can pipe through `nindent`.
+Non-negotiables when authoring: standard `app.kubernetes.io/*` labels; selector labels immutable across upgrades; `checksum/config` on every ConfigMap/Secret the Pod reads; secure-by-default security context; no secrets in default values.
 
 ## Local validation — `lint`, `template`, `test`
 
@@ -289,7 +43,7 @@ Name helpers with the chart name prefix (`api.name`, `api.fullname`). Prevents s
 # Syntax + best-practice checks.
 helm lint ./mychart --values ./environments/prod/values.yaml
 
-# Render locally. Pipe to kubeval / kubeconform for schema validation.
+# Render locally and validate against Kubernetes schemas.
 helm template api ./mychart --values ./environments/prod/values.yaml \
   | kubeconform -strict -summary
 
@@ -319,27 +73,36 @@ Read the diff. If any resource is being deleted and you did not expect that, sto
 
 ## Upgrade discipline
 
+Safe upgrade shape (Helm 3; for Helm 4 swap `--atomic` for `--rollback-on-failure`):
+
 ```bash
-# Safe upgrade shape
+# When pulling from a repo or OCI registry, add --version <x.y.z> to pin the chart
+# --atomic rolls back automatically on failure (Helm 3)
+# --wait --timeout waits for readiness
+# --history-max retains rollback history
 helm upgrade api ./mychart \
   --namespace prod \
   --values ./environments/prod/values.yaml \
-  --version 1.7.2 \                    # pin chart version when pulling from repo
-  --atomic \                           # rollback automatically on failure
-  --wait --timeout 5m \                # wait for readiness
-  --history-max 10                     # retain rollback history
+  --atomic \
+  --wait --timeout 5m \
+  --history-max 10
 ```
 
 Flags:
-- `--atomic` — on failure, rollback to previous release automatically. **Always on for production.**
-- `--wait` — wait for resources to become ready. Combined with readiness probes, this catches broken deploys at install time.
+- `--atomic` (Helm 3) / `--rollback-on-failure` (Helm 4) — on failure, roll back to the previous release automatically. **Always on for production.** Both imply a wait.
+- `--wait` — wait for resources to become ready. Combined with readiness probes, this catches broken deploys at install time. Add `--wait-for-jobs` if Jobs gate readiness.
 - `--timeout` — cap the wait. Match to the workload start time + margin.
 - `--history-max` — retain previous releases so `helm rollback` can go back N steps. Default is 10.
 - `--dry-run` — print what would be done. Useful but **inferior to `helm diff`** for upgrades.
+- `--force` / `--force-replace` — see anti-patterns; not a way past an upgrade error.
 
-### `--atomic` caveats
+### Automatic rollback caveats
 
-`--atomic` implies `--wait`. If the new release stalls on readiness, Helm rolls back the whole upgrade automatically — but deleted CRDs and orphaned resources may linger. The first rule of Helm ops: know the blast radius before you press enter.
+Automatic rollback restores the previous release manifest, but resources created outside the chart or by hooks may linger, and CRDs are never rolled back (see below). Know the blast radius before you press enter.
+
+### CRDs
+
+Helm installs CRDs from `crds/` once and **never upgrades or deletes them**; CRDs in `templates/` are handled like any resource but deleting them deletes every custom resource. Ship CRDs in a separate chart or apply them as a separate, reviewed step, and upgrade them before the chart that uses them.
 
 ### Rollback
 
@@ -362,7 +125,7 @@ Rollback is a real release (it bumps the revision). Monitor after rollback just 
 | `release has no deployed releases` | No revision is currently marked deployed | Inspect `helm status`/`helm history` and live resource ownership first. If this was an initial install, decide whether to clean up any created resources under a scoped recovery plan; do not assume uninstall/reinstall is harmless. |
 | `UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress` | Previous operation may still be running or the release is left in a pending state | Stop concurrent writers. Inspect `helm status <release> -n <namespace>`, `helm history <release> -n <namespace>`, workload/job status, and scoped Kubernetes events. If a prior deployed revision exists and is known healthy, use supported `helm rollback <release> <revision> -n <namespace> --wait` and monitor it. Preserve Helm's release Secrets; do not edit or delete them as routine recovery. |
 | `context deadline exceeded` | `--wait` timed out | Check readiness probes; check events; raise `--timeout` only if justified by workload size. |
-| `Forbidden: patching objects without annotation` | Resource was created outside Helm | Add `meta.helm.sh/release-name` + `meta.helm.sh/release-namespace` annotations or delete+recreate. |
+| `invalid ownership metadata; ... missing key "app.kubernetes.io/managed-by": must be set to "Helm"` (or `meta.helm.sh/release-name`) | Resource exists but was created outside this release | Adopt it: set label `app.kubernetes.io/managed-by=Helm` and annotations `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace` on the live object (or use `--take-ownership` on Helm 4), then re-run the diff. Do not delete and recreate a production resource to get past this. |
 
 If no healthy revision exists or the release remains pending, treat recovery as an incident: stop automation that could mutate the release, preserve release storage and evidence, capture Helm/Kubernetes versions and status/history, and consult the matching Helm-version documentation or support path. Any manual release-storage repair requires a case-specific recovery plan, verified backup, explicit authorization, and post-recovery status/history validation; there is no generic safe secret-edit/delete command.
 
@@ -383,116 +146,28 @@ Whatever you pick, **reference a Secret by name from values.yaml** — never inl
 
 See [`pass-cli-secrets`](../pass-cli-secrets) for the broader picture.
 
-## Subcharts and dependencies
+## Subcharts, publishing, GitOps
 
-```yaml
-# Chart.yaml
-dependencies:
-  - name: postgresql
-    version: 14.3.1
-    repository: https://charts.bitnami.com/bitnami
-    condition: postgresql.enabled
-    tags: [database]
-    alias: pg                # optional rename
-```
-
-```bash
-helm dependency update ./mychart          # fetches into ./charts/
-helm dependency build ./mychart           # uses Chart.lock; reproducible
-```
-
-**Commit `Chart.lock`**. It pins dependency versions across machines / CI.
-
-Override subchart values:
-
-```yaml
-# values.yaml (parent)
-postgresql:
-  enabled: true
-  auth:
-    existingSecret: api-pg-auth
-  primary:
-    persistence:
-      size: 50Gi
-```
-
-### Use library charts for shared templating
-
-If you have 20 internal services with near-identical `deployment.yaml`, extract a [library chart](https://helm.sh/docs/topics/library_charts/) (`type: library`). Reduces duplication; one fix rolls to every consumer.
-
-## Publishing charts
-
-Modern: OCI registries (GHCR, ECR, Harbor, Docker Hub).
-
-```bash
-helm package ./mychart --version 1.7.2
-helm push mychart-1.7.2.tgz oci://ghcr.io/your-org/charts
-
-# Sign with cosign
-cosign sign --key cosign.key ghcr.io/your-org/charts/mychart:1.7.2
-
-# Install from OCI
-helm install api oci://ghcr.io/your-org/charts/mychart --version 1.7.2 \
-  --namespace prod --atomic --wait
-```
-
-Rules:
-- Pin versions. `latest` for charts is as unsafe as `latest` for images.
-- Sign charts. Users verify signatures in CI or at install time.
-- Include `README.md` with example values, upgrade notes, deprecation notices.
-
-## ArgoCD Application example
-
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Application
-metadata:
-  name: api-prod
-  namespace: argocd
-spec:
-  project: default
-  source:
-    repoURL: https://github.com/your-org/charts
-    targetRevision: v1.7.2
-    path: charts/api
-    helm:
-      valueFiles:
-        - ../../environments/prod/values.yaml
-      parameters:
-        - name: image.tag
-          value: "2025.04.18"
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: prod
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
-    syncOptions:
-      - CreateNamespace=false
-      - ServerSideApply=true
-```
-
-Rules:
-- `selfHeal: true` undoes out-of-band changes. Good for drift but painful during a live incident — know how to pause sync (`argocd app set api-prod --sync-policy none`).
-- `prune: true` deletes resources no longer in the chart. Combined with a template refactor, this can delete production workloads. Diff first.
+- Subchart pinning, `Chart.lock`, library charts: [references/chart-authoring.md](references/chart-authoring.md).
+- OCI publishing, chart signing, ArgoCD Application and sync-policy rules: [references/publishing-and-gitops.md](references/publishing-and-gitops.md). Load when publishing a chart or wiring a release into ArgoCD.
+- Pick one source of truth per release: if ArgoCD/Flux owns it, do not also `helm upgrade` by hand.
 
 ## Anti-patterns
 
 | Anti-pattern | Why it hurts |
 |--------------|-------------|
-| `helm install foo bitnami/foo` without `--version` | Next chart release silently upgrades your install |
+| `helm install foo <repo>/foo` without `--version` | Next chart release silently upgrades your install |
 | Renaming `app.kubernetes.io/instance` across upgrades | Immutable selector error; or worse, Helm rewrites everything |
 | Secrets in `values.yaml` committed to git | Self-explanatory |
 | Forking the chart per environment | Two charts drift; fixes applied to one never reach the other |
 | Skipping `helm diff` on prod upgrade | The bug is in the diff you did not read |
-| `--force` to push past an upgrade error | Usually amplifies the damage |
+| `--force` / `--force-replace` to push past an upgrade error | Usually amplifies the damage |
 | `--set` for complex values in CI | Shell quoting issues; prefer values files |
 | Manually editing Helm-managed resources | Next `helm upgrade` fights you |
 | No `revisionHistoryLimit` on Deployment | Rollback impossible |
 | No `PodDisruptionBudget` on critical workloads | Node drain takes the service down |
 | No `checksum/config` annotation | Config changes do not roll pods |
-| CRDs inside `templates/` | Not upgraded by Helm reliably — use `crds/` directory, deploy separately, or a dedicated CRD chart |
+| Relying on Helm to upgrade CRDs | Neither `crds/` nor `templates/` gives safe upgrades; use a separate CRD chart or a reviewed `kubectl apply` step |
 | Tight `livenessProbe` restarting on any blip | Restart storms |
 | Subchart values not namespaced | Global collisions |
 | `--wait` without a sensible `--timeout` | Hangs forever on broken Pods |
@@ -510,29 +185,21 @@ Rules:
 
 ## Verification checklist
 
-**Authoring a chart:**
+**Authoring a chart** (details in [references/chart-authoring.md](references/chart-authoring.md)):
 
-- [ ] `Chart.yaml` has pinned `version`, `appVersion`, `kubeVersion`.
-- [ ] `values.yaml` keys are all commented; secrets are not in defaults.
-- [ ] `values.schema.json` exists (for published charts).
-- [ ] Standard `app.kubernetes.io/*` labels applied via `_helpers.tpl`.
-- [ ] `selectorLabels` are a pure subset of `labels` and are immutable across upgrades.
-- [ ] Deployment uses `maxUnavailable: 0` + distinct readiness / liveness / startup probes.
-- [ ] `revisionHistoryLimit` is set.
-- [ ] `PodDisruptionBudget` defined for replicated workloads.
-- [ ] `checksum/config` annotation references all ConfigMaps / Secrets the Pod reads.
-- [ ] NetworkPolicy, PodSecurityContext, non-root by default.
-- [ ] CRDs (if any) live in `crds/`, not `templates/`.
-- [ ] `helm lint` passes; `helm template | kubeconform -strict` passes.
-- [ ] Chart tests (`templates/tests/*.yaml`) cover the smoke path.
+- [ ] `Chart.yaml` has pinned `version`, `appVersion`, `kubeVersion`; `values.schema.json` exists for published charts.
+- [ ] Standard labels via `_helpers.tpl`; `selectorLabels` immutable across upgrades.
+- [ ] `maxUnavailable: 0`, distinct probes, `revisionHistoryLimit`, PDB, `checksum/config`.
+- [ ] NetworkPolicy and non-root security context by default; no secrets in defaults.
+- [ ] CRDs shipped and upgraded separately from the release.
+- [ ] `helm lint` and `helm template | kubeconform -strict` pass; chart tests cover the smoke path.
 
 **Operating a release:**
 
+- [ ] `helm version` checked; flags match the installed major.
 - [ ] `helm diff upgrade` reviewed before every non-trivial upgrade.
-- [ ] Upgrade uses `--atomic --wait --timeout <n>m` for production.
-- [ ] Chart version pinned when installing from a repo.
-- [ ] Image tag pinned (prefer digest) in environment values.
-- [ ] Rollback command ready and tested (`helm rollback <rel> <rev>`).
+- [ ] Upgrade uses `--atomic` (Helm 3) or `--rollback-on-failure` (Helm 4) with `--wait --timeout <n>m` for production.
+- [ ] Chart version pinned when installing from a repo; image tag pinned (prefer digest).
+- [ ] Rollback command ready (`helm rollback <rel> <rev>`); `helm history` retained.
 - [ ] No secrets in the values files in git.
-- [ ] `helm history` retained (≥ 10 revisions).
 - [ ] ArgoCD / Flux sync events monitored during and after the release.
