@@ -136,7 +136,7 @@ Each row below is a **concrete signal** — not a vague smell.
 
 | Pattern | Signal | Simplification |
 |---------|--------|----------------|
-| Duplicated logic | Same 5+ lines in multiple places | Extract into a shared function |
+| Duplicated logic | Same logic in 3+ places (rule of three below) | Extract into a shared function |
 | Dead code | Unreachable branches, commented blocks | Remove (after confirming it is truly dead) |
 | Unnecessary wrapper | Wrapper that adds no value | Inline, call underlying directly |
 | Over-engineering | Factory-for-a-factory, one-strategy strategy | Replace with the direct approach |
@@ -160,7 +160,7 @@ Keep batches small enough to attribute failures. Preserve pre-existing work when
 
 Keep unrelated refactoring separate from a feature/bug fix. A small clarity change necessary to the authorized work can stay with it when behavior is verified. Do not create a new commit or PR solely to satisfy a separation ritual; publication still needs authorization. See [`code-review`](../code-review).
 
-**The rule of 500:** if a refactor touches more than 500 lines, invest in automation — codemods, AST transforms, `sed` with care. Manual edits at that scale are error-prone and exhausting to review.
+**Large mechanical refactors:** prefer codemods or AST transforms over hand edits, apply them in batches, and run the same focused checks after each batch. Do not do a single unverified bulk rewrite.
 
 ### Step 4: Verify the result
 
