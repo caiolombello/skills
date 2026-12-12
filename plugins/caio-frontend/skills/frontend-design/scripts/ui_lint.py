@@ -566,7 +566,8 @@ def git_unquote(name: str) -> str:
 def changed_lines(ref: str) -> dict[Path, set[int] | None] | str | None:
     """Lines added or modified since ref per file (None = whole untracked file), or None outside git."""
     def git(*args: str) -> str:
-        return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+        # Bytes in, surrogateescape out: file names need not be UTF-8, and only "\n" ends a line.
+        return subprocess.run(["git", *args], capture_output=True, check=True).stdout.decode("utf-8", "surrogateescape")
     try:
         top = Path(git("rev-parse", "--show-toplevel").strip())
         if ref == "HEAD" and subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], capture_output=True).returncode:
@@ -581,7 +582,7 @@ def changed_lines(ref: str) -> dict[Path, set[int] | None] | str | None:
     changed: dict[Path, set[int] | None] = {}
     current = None
     header = False  # "+++ " is a file header only between "diff --git" and the first hunk
-    for line in diff.splitlines():
+    for line in diff.split("\n"):  # not splitlines(): form feeds and the like inside a line are content
         if line.startswith("diff --git "):
             header = True
         elif header and line.startswith("+++ "):

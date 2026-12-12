@@ -148,6 +148,26 @@ class FrontendToolTests(unittest.TestCase):
         self.assertEqual(located, {(repo / name).resolve() for name in names})
         self.assertEqual(report["hiddenPreexisting"], len(names))
 
+    def test_lint_changed_treats_control_characters_as_line_content(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        repo = self.root / "repo"
+        repo.mkdir()
+        git = lambda *a: hermetic_git.git(repo, *a, root=self.root)
+        git("init", "-q")
+        lines = [f"<p>line {number}</p>\n" for number in range(12)]
+        (repo / "Page.tsx").write_text("".join(lines))
+        git("add", ".")
+        git("commit", "-q", "-m", "base")
+        # A form feed is not a line break: text after it must not be read as a diff header.
+        lines[1] = "<p>a\x0cdiff --git a/z b/z\x0c+++ b/z.html</p>\n"
+        lines[10] = '<a href="#">x</a>\n'
+        (repo / "Page.tsx").write_text("".join(lines))
+        result = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), ".", "--changed", "--format", "json"],
+                                cwd=repo, env=hermetic_git.git_env(self.root), capture_output=True, text=True)
+        report = json.loads(result.stdout)
+        self.assertEqual({f["rule"] for f in report["findings"]}, {"dead-link"}, report)
+
     def test_contrast_cli(self):
         def run(*pair):
             return subprocess.run([sys.executable, str(SCRIPTS / "contrast.py"), *pair], capture_output=True, text=True)
