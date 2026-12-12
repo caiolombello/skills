@@ -239,7 +239,7 @@ repositories, cloud credentials, browser data, or production network merely to
 
 ## Primary sources
 
-Reviewed 2026-07-23. Re-check current versions before implementation.
+Re-check the current revision and these sources before implementation.
 
 - NSA, *Model Context Protocol (MCP): Security Design Considerations for
   AI-Driven Automation*, May 2026:
