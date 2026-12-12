@@ -1,6 +1,6 @@
 ---
 name: project-rules-file
-description: "Use when creating or auditing applicable agent rules or project review guidance. Keep verified context and invariants concise; preserve personal preferences and authorization boundaries."
+description: "Use when creating, auditing, or trimming a project rules file (AGENTS.md, CLAUDE.md, .cursor/rules) or REVIEW.md. Keep only verified facts; no personal preferences or secrets."
 ---
 
 <!-- Inspired by addyosmani/agent-skills context-engineering (MIT). See ../CREDITS.md -->
@@ -11,150 +11,51 @@ The rules file is the persistent, session-level context every coding agent reads
 
 This skill covers: **which file, what goes in it, what stays out, how to keep it current**.
 
-Preserve existing user preferences, provider adaptations, and project policies. A rules audit is not authorization to migrate models, change permissions, set up CI, publish, or create extra documentation. For authorized global quality preferences, [assets/quality-core.pt-BR.md](assets/quality-core.pt-BR.md) supplies a small reusable output snippet; do not install it merely because this skill was read.
+Preserve existing user preferences, provider adaptations, and project policies. A rules audit is not authorization to migrate models, change permissions, set up CI, publish, or create extra documentation.
 
 ## Which file to use
 
-Different agents read different filenames. Same format (Markdown). Pick the right one for the project's primary agent; add aliases for the rest.
+Different agents read different filenames, all Markdown. Verified against each vendor's current documentation:
 
-| Agent / tool | Rules file |
-|--------------|-----------|
-| OpenAI Codex, OpenCode, generic | `AGENTS.md` (root) |
-| Claude Code | `CLAUDE.md` (root) |
-| Cursor | `.cursor/rules/*.mdc` (scoped rules) or legacy `.cursorrules` |
-| Windsurf | `.windsurfrules` |
-| GitHub Copilot (VS Code) | `.github/copilot-instructions.md` |
-| Kiro | `.kiro/steering/*.md` |
-| Gemini / Google | `GEMINI.md` |
+| Agent / tool | Reads | Needs an alias for `AGENTS.md`? |
+|--------------|-------|--------------------------------|
+| OpenAI Codex | `AGENTS.md`, from the project root down to the working directory (closest wins) | No |
+| Claude Code | `CLAUDE.md`; reads `AGENTS.md` itself only when no `CLAUDE.md` exists in or above the working directory (recent versions; some sessions cannot) | No if there is no `CLAUDE.md`. Otherwise an `@AGENTS.md` import or a symlink |
+| GitHub Copilot | `AGENTS.md`, `.github/copilot-instructions.md`, and a root `CLAUDE.md` or `GEMINI.md` as an alternative | No |
+| Gemini CLI | `GEMINI.md` by default; `context.fileName` in settings can list `AGENTS.md`; `@file.md` imports work | Yes: set `context.fileName`, or a `GEMINI.md` that imports `@AGENTS.md` |
+| Windsurf | `AGENTS.md` (project root and subdirectories); legacy `.windsurfrules` is still imported | No |
+| Cursor, Kiro | Cursor: `.cursor/rules/*.mdc` (glob-scoped) or legacy `.cursorrules`. Kiro: `.kiro/steering/*.md` | Not verified here; check the client's docs |
 
-**Recommended pattern**: write canonical rules in **`AGENTS.md`** (the emerging standard, read by most agents), then make each agent-specific file a one-line redirect:
+**Recommended pattern**: write canonical rules in **`AGENTS.md`**, the file most agents read natively. Add only the aliases the table says are needed.
+
+For Claude Code, when a `CLAUDE.md` is wanted (Claude-specific instructions, or sessions that cannot read `AGENTS.md`), make it import the canonical file. A Markdown link or a sentence such as "See AGENTS.md" is **not** followed: Claude Code loads only the content of `CLAUDE.md`, so the redirect leaves it with no rules.
 
 ```markdown
 <!-- CLAUDE.md -->
-See [AGENTS.md](AGENTS.md).
+@AGENTS.md
+
+## Claude Code
+<Claude-specific instructions, if any>
 ```
 
-```markdown
-<!-- .github/copilot-instructions.md -->
-See [AGENTS.md](../AGENTS.md).
-```
+If there is nothing Claude-specific, a symlink also works: `ln -s AGENTS.md CLAUDE.md`. Imports are written `@path` outside code spans and resolve relative to the importing file.
 
-For Cursor `.cursor/rules/*.mdc` (which supports glob-scoped rules), split: one file per concern with `globs:` frontmatter. The root rules still live in `AGENTS.md`.
+For Cursor `.cursor/rules/*.mdc` (glob-scoped rules), split one file per concern with `globs:` frontmatter; the root rules still live in `AGENTS.md`.
 
-Check `.gitignore` and the requested sharing scope. Commit project rules when version-control publication is authorized. Personal global files remain local unless the user explicitly approves publishing their contents. A redirect must be followed explicitly when the client's native loading does not guarantee it.
+Check `.gitignore` and the requested sharing scope. Commit project rules when version-control publication is authorized. Personal global files remain local unless the user explicitly approves publishing their contents.
 
 ## What goes in it
 
-A rules file answers the questions every coding agent needs resolved before writing a line of code. In order of leverage:
+A rules file answers the questions every coding agent needs resolved before writing a line of code. In order of leverage (examples for each section: [references/section-examples.md](references/section-examples.md)):
 
-### 1. Verified stack and useful versions
-
-Specific versions, not "latest". "React 18" beats "React". `Node 20.11` beats "Node".
-
-```markdown
-## Tech Stack
-- Runtime: Node 20.11, npm 10
-- Language: TypeScript 5.4, strict mode, no `any`
-- Framework: Next.js 14 (App Router, RSC)
-- Styling: Tailwind CSS 3.4, `cn()` utility from `@/lib/cn`
-- Data: PostgreSQL 15, Prisma 5.10
-- Testing: Vitest 1.4, Playwright 1.42
-```
-
-### 2. Commands the task actually needs
-
-The **exact** commands. Agents guess wrong often; telling them saves a bad `npm test` followed by "command failed".
-
-```markdown
-## Commands
-- Install:        `pnpm install --frozen-lockfile`
-- Dev server:     `pnpm dev`
-- Build:          `pnpm build`
-- Typecheck:      `pnpm typecheck`
-- Lint:           `pnpm lint --fix`
-- Unit tests:     `pnpm test`
-- E2E:            `pnpm test:e2e`
-- Single test:    `pnpm test -- path/to/test.spec.ts`
-- Format:         `pnpm format`
-```
-
-If the project uses `make`, `task`, `just`, or `mise run`, surface those too and note which is the source of truth.
-
-### 3. Code conventions (high leverage)
-
-Short, declarative, scannable. No essays.
-
-```markdown
-## Conventions
-- Functional components only. No classes.
-- Named exports. No default exports.
-- Colocate tests: `Button.tsx` → `Button.test.tsx`.
-- Use `@/` path alias for imports under `src/`.
-- Validation with `zod`. Never hand-roll type guards.
-- HTTP errors: throw `AppError(code, message)`, not raw `Error`.
-- Prefer `satisfies` over `as` for type narrowing.
-```
-
-### 4. Boundaries — what the agent must NOT do (highest leverage)
-
-Rules framed as prohibitions prevent more bad output than rules framed as preferences.
-
-```markdown
-## Boundaries
-- Never commit `.env*` or files matching `*secret*`, `*credential*`.
-- Never modify database schema without explicit approval (ask first).
-- Never add runtime dependencies without checking bundle-size impact.
-- Never bypass validation on `/api/*` routes.
-- Never run `git push --force` on `main`.
-- Never edit files under `src/generated/` — they're regenerated from schema.
-```
-
-### 5. Patterns / prior art (medium leverage)
-
-Point at one existing example for each recurring pattern. Concrete > abstract.
-
-```markdown
-## Patterns
-- New API route: model after `src/app/api/users/route.ts`.
-- New form: model after `src/components/forms/LoginForm.tsx` (uses `react-hook-form` + `zod`).
-- DB query with pagination: `src/lib/db/queries/listUsers.ts`.
-- Error boundary: wrap routes with `<AppErrorBoundary>` from `src/components/error-boundary.tsx`.
-```
-
-### 6. Architecture (for large repos)
-
-A 5-10 line map so the agent knows where to look without grep-crawling the whole tree.
-
-Prioritize verified invariants, a small domain glossary, and recurring failure paths. Where relevant, identify multiple clients/entry points/providers, shared contracts, remote/local modes, and reverse states such as close/reopen. Do not copy another product's architecture or every possible checklist into a small project.
-
-```markdown
-## Architecture
-- `src/app/` — Next.js routes (App Router). One folder per route.
-- `src/components/` — React components. `ui/` is primitives, `forms/` is form widgets.
-- `src/lib/` — Cross-cutting utilities: `db/` (Prisma), `auth/`, `validation/`, `errors.ts`.
-- `src/server/` — Server-only code (never imported from client components).
-- `prisma/schema.prisma` — Single source of truth for DB schema.
-- `scripts/` — One-off scripts. Run via `pnpm tsx scripts/<name>.ts`.
-```
-
-### 7. Commit / PR conventions (if enforced)
-
-```markdown
-## Commits & PRs
-- Conventional Commits: `feat(scope): …`, `fix(scope): …`.
-- Subject <= 72 chars, imperative mood.
-- One logical change per PR. No drive-by refactors.
-- Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes.
-```
-
-### 8. Domain glossary (if the domain is non-obvious)
-
-```markdown
-## Glossary
-- **Tenant** — a customer organization. Top-level isolation boundary.
-- **Workspace** — a project within a tenant. Users belong to one tenant, N workspaces.
-- **Seat** — a paid user slot. Distinct from "user" (unpaid guests can exist).
-```
+1. **Verified stack and versions.** Specific versions read from the lockfile or manifest, not "latest".
+2. **Commands the task actually needs.** The exact install, dev, build, typecheck, lint, test (including a single test), and format commands. If the project uses `make`, `task`, `just`, or `mise run`, surface those too and name the source of truth.
+3. **Code conventions.** Short, declarative, scannable. No essays.
+4. **Boundaries.** What the agent must NOT do. Highest leverage: prohibitions prevent more bad output than preferences.
+5. **Patterns / prior art.** Point at one existing file for each recurring pattern. Concrete beats abstract.
+6. **Architecture (large repos).** A 5-10 line map of where things live. Prioritize verified invariants, a small domain glossary, and recurring failure paths; do not copy another product's architecture.
+7. **Commit / PR conventions**, if enforced.
+8. **Domain glossary**, if the domain is non-obvious.
 
 ## What stays OUT
 
@@ -217,7 +118,7 @@ When bootstrapping in a new repo:
 3. **Draft** using the sections above. Mark uncertainties with `<!-- CONFIRM: … -->`.
 4. **Verify commands against current tooling/source.** Run safe authorized checks, diagnose failures, and record unrun or unavailable scope. Do not execute production/mutating commands or repair unrelated infrastructure just to complete the draft.
 5. **Resolve essential uncertainties.** Show a draft when the user asked to approve it first. If the changes are already approved and the facts verified, write within that scope without asking for the same permission again. Do not leave unresolved markers in active instructions.
-6. **Write `AGENTS.md` at the repo root** and optional aliases (`CLAUDE.md`, etc.) as redirects.
+6. **Write `AGENTS.md` at the repo root**, plus only the aliases the table above says are needed (for Claude Code, a `CLAUDE.md` that starts with `@AGENTS.md`).
 
 ## Minimal working template
 
@@ -275,10 +176,10 @@ Before declaring the rules file done:
 
 - [ ] The file exists at the right path for the project's primary agent (`AGENTS.md` unless otherwise justified).
 - [ ] Commands match current source/tooling; safe authorized checks were exercised and any unrun or unavailable scope is identified. Production/mutating commands were not run just to fill a checklist.
-- [ ] Tech stack includes specific versions, not "latest".
+- [ ] Tech stack includes specific versions read from the lockfile or manifest, not "latest".
 - [ ] Boundaries section lists at least one "never" rule appropriate to this project.
 - [ ] At least one `Patterns` entry points at a real, existing file in the repo.
 - [ ] No secrets, tokens, or private URLs are in the file.
 - [ ] The file is concise and relevant, with conditional detail behind clear references rather than a length quota.
-- [ ] Aliases for other agents in use (e.g. `CLAUDE.md` if the team uses Claude Code) point back to the canonical file.
+- [ ] If a `CLAUDE.md` exists, it imports the canonical file with `@AGENTS.md` (or is a symlink to it); no alias relies on a Markdown link or prose pointer.
 - [ ] Sharing/version-control actions match the requested scope; local personal instructions were not published by default.
