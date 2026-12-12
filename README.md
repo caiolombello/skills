@@ -200,7 +200,7 @@ replacing them.
 
 | Skill | What it does |
 |-------|--------------|
-| [`pass-cli-secrets`](./pass-cli-secrets) | **tooling-specific: references Proton Pass CLI.** Secrets hygiene: local creds via pass-cli, AWS Secrets Manager / SSM for workloads. Swap the CLI layer for your own secret backend if different (1Password CLI, `pass`, HashiCorp Vault CLI, etc.) — the discipline ("AI-blind piping", "never echo the value") transfers. |
+| [`pass-cli-secrets`](./pass-cli-secrets) | **tooling-specific: references Proton Pass CLI and Bitwarden CLI.** Secrets hygiene with store routing by owner: personal creds via pass-cli, organization/team creds via `bw` (Bitwarden or Vaultwarden), AWS Secrets Manager / SSM for workloads. Swap the CLI layer for your own secret backend if different (1Password CLI, `pass`, HashiCorp Vault CLI, etc.) — the discipline ("AI-blind piping", "never echo the value") transfers. |
 | [`ax`](./ax) | **tooling-specific: requires [`ax`](https://ax.yusuke.run).** AI-era curl — fetch/discover/extract web pages as structured, token-cheap output instead of curl + throwaway parsers. |
 
 ### Productivity & meta

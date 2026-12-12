@@ -1,10 +1,34 @@
 ---
 name: pass-cli-secrets
-description: Use when the user needs a password, token, or credential, generated code/IaC/CI/env will hold a secret, or a repo uses varlock/.env.schema. Prefer pass-cli for local creds (varlock optional per project) and AWS SM/SSM for workloads; never echo or commit secrets.
+description: Use when the user needs a password, token, or credential, generated code/IaC/CI/env will hold a secret, or a repo uses varlock/.env.schema. Routes by owner, with personal credentials in Proton Pass (pass-cli), organization or team credentials in the org Bitwarden/Vaultwarden vault (bw), and workloads in AWS SM/SSM; never echo or commit secrets.
 ---
-# pass-cli (Proton Pass CLI) — single source of secrets
+# Secrets: pick the store by owner, then handle the value safely
 
-Use Proton Pass for local credentials. For AWS workloads, use Secrets Manager or SSM SecureString so the workload can retrieve secrets through its own IAM identity.
+Personal credentials live in Proton Pass (`pass-cli`). Organization, team, and client credentials live in the organization's Bitwarden-compatible vault (Bitwarden or self-hosted Vaultwarden, `bw`). AWS workloads read Secrets Manager or SSM SecureString through their own IAM identity.
+
+## Choose the store first
+
+Pick the store by who owns the credential, not by which CLI happens to be unlocked.
+
+| The credential belongs to | Store | Access |
+|---|---|---|
+| The user personally: own accounts, personal tokens, side projects | Proton Pass | `pass-cli` (sections below) |
+| An organization, team, or client: shared service accounts, client consoles, team API keys, anything a colleague must also reach | The organization vault | `bw`; read [references/bitwarden-vaultwarden.md](references/bitwarden-vaultwarden.md) first |
+| An AWS workload at runtime | Secrets Manager or SSM SecureString | The workload's IAM role |
+
+Resolve ownership in this order and stop at the first that answers:
+
+1. What the user said, or the mapping in the user's or project's rules file (which organization or client uses which vault, server, and collection).
+2. The work context: repository owner and remote, client or project directory, the git identity in use, and the cloud account or SaaS tenant the credential authenticates to.
+3. Who else needs it. A credential that teammates must read belongs in the organization vault even if one person created it.
+
+If ownership is still unclear, ask once. Do not search one store and then the other hoping for a match: a similarly named item in the wrong store is the failure this rule prevents.
+
+- Never copy a secret from one store to the other unless the user asks. It changes who can read it and whether it leaves with the person.
+- Store a new or rotated secret where its owner is. For the organization vault that means the right organization and collection, not the individual vault.
+- Keep the organization-to-vault mapping (server URL, organization, collection names) in private rules, not in a public repository.
+
+The handling rules below apply to every store. The Proton Pass examples use `pass-cli`; the `bw` equivalents are in the reference.
 
 Official docs: https://protonpass.github.io/pass-cli/ — repo: https://github.com/protonpass/pass-cli
 
@@ -16,29 +40,30 @@ Changing instructions or researching a command does not authorize executing secr
 2. Never run a secret-returning command by itself through an agent tool; its stdout becomes agent context.
 3. Use a documented consumer input channel: stdin, a protected temporary file, or `pass-cli run` environment injection. Confirm that the consumer actually supports that channel.
 4. Disable shell tracing before handling secrets. Keep temporary files under a private directory, use `umask 077`, and remove them with a trap.
-5. Never save secrets to project files. Offer to store a newly generated secret in Proton Pass.
+5. Never save secrets to project files. Offer to store a newly generated secret in the store that owns it.
 
 ## Retrieve and consume a secret
 
 Use `item view` only as part of a pipeline or redirect its output to a protected temporary file. A standalone `item view --field password` prints the secret and is for a human's private terminal only, never an agent tool result.
 
-For tools that accept a password on stdin, pipe it directly:
+For tools that accept a password on stdin, pipe it directly. Set `pipefail` so a failed retrieval stops the pipeline instead of feeding the consumer an empty value:
 
 ```bash
-pass-cli item view --vault-name 'Work' --item-title 'Docker Registry' --field password |
+set -o pipefail
+pass-cli item view --vault-name '<vault>' --item-title 'Docker Registry' --field password |
   docker login --username '<user>' --password-stdin
 
-pass-cli item view --vault-name 'Work' --item-title 'GitLab Token' --field password |
+pass-cli item view --vault-name '<vault>' --item-title 'GitLab Token' --field password |
   glab auth login --stdin
 ```
 
 Use `pass-cli run` for a command that consumes a credential from an environment variable. Proton Pass documents `pass://` references in environment variables and resolves them before starting the command:
 
 ```bash
-GITLAB_TOKEN='pass://Work/GitLab/token' pass-cli run -- \
+GITLAB_TOKEN='pass://<vault>/GitLab/token' pass-cli run -- \
   glab mr list --repo 'https://<gitlab-host>/<group>/<project>'
 
-PGPASSWORD='pass://Work/DBProd/password' pass-cli run -- \
+PGPASSWORD='pass://<vault>/DBProd/password' pass-cli run -- \
   psql -h <db-host> -U <db-user> -d <database> -c '\dt'
 ```
 
@@ -48,7 +73,7 @@ For a shell variable that must be used in a later statement, assign it first, ke
 
 ```bash
 set +x
-GITLAB_TOKEN="$(pass-cli item view --vault-name 'Work' --item-title 'GitLab Token' --field password)"
+GITLAB_TOKEN="$(pass-cli item view --vault-name '<vault>' --item-title 'GitLab Token' --field password)"
 trap 'unset GITLAB_TOKEN' EXIT
 printf '%s\n' "$GITLAB_TOKEN" | glab auth login --stdin
 ```
@@ -67,7 +92,7 @@ Use only consumer flags confirmed by that consumer's installed help or official 
 For an application with a documented environment variable, prefer `pass-cli run`:
 
 ```bash
-OPENAI_API_KEY='pass://Work/OpenAI/api-key' pass-cli run -- python app.py
+OPENAI_API_KEY='pass://<vault>/OpenAI/api-key' pass-cli run -- python app.py
 ```
 
 Mark secret-bearing Terraform variables and outputs sensitive, and avoid printing plans or state that may contain values. For Docker and CI secret creation, use the platform's secret-management interface or a documented file/stdin facility. Do not use `docker run -e`, `gh secret set --body`, or an equivalent command argument to transfer a secret.
@@ -80,7 +105,7 @@ Manage AWS secret containers and access policies through [Terraform and Terrafor
 
 ### Import a privately captured IAM access key
 
-When an approved credential workflow delivers a one-time IAM key response as a protected JSON file, import that response without exposing its fields. Run the block in Bash with the path to the protected file as the first argument. Keep the source file private and available until import is verified. Remove it through the approved workflow afterward.
+When an approved credential workflow delivers a one-time IAM key response as a protected JSON file, import that response without exposing its fields. The block below writes to Proton Pass and fits a personal key; a key that belongs to an organization or client goes to the organization vault through the stdin route in [references/bitwarden-vaultwarden.md](references/bitwarden-vaultwarden.md) section 5. Run the block in Bash with the path to the protected file as the first argument. Keep the source file private and available until import is verified. Remove it through the approved workflow afterward.
 
 ```bash
 set +x
@@ -138,7 +163,7 @@ Minimal schema backed by Proton Pass, reusing the existing `pass-cli` session. T
 # @initProtonPass()
 # ---
 # @sensitive @required
-GITLAB_TOKEN=protonPass(pass://Work/GitLab/token)
+GITLAB_TOKEN=protonPass(pass://<vault>/GitLab/token)
 # @type=enum(development, staging, production)
 APP_ENV=development
 ```
@@ -167,14 +192,15 @@ For Lambda, ECS, EKS, EC2, CodeBuild, App Runner, Glue, and other AWS workloads,
 
 Use IAM roles, EKS Pod Identity or IRSA as supported so workloads read their own secret. Prefer Secrets Store CSI Driver when the EKS design calls for mounting external secrets. An explicitly approved Kubernetes Secret is a different persisted resource and needs the cluster's access/encryption controls; process substitution does not change that. For Terraform, use secret metadata or references and let the workload retrieve the value. Protect the state backend and access to it. Sensitive display flags alone do not prevent values from being stored.
 
-## When pass-cli is unavailable
+## When the store is unavailable
 
-If `pass-cli` fails (for example, an expired session), stop and tell the user. Do not fall back to asking for the secret in chat. The user can re-authenticate locally with the documented `pass-cli login` workflow.
+If `pass-cli` fails (for example, an expired session) or `bw status` reports `locked`, `unauthenticated`, or an unexpected server, stop and tell the user. Do not fall back to the other store or to asking for the secret in chat. The user re-authenticates locally with the documented `pass-cli login` or `bw unlock` workflow.
 
 ## Auto-check before responding
 
+- [ ] Was the store chosen by owner (personal, organization, workload), and is `bw` pointed at the expected server before any organization read?
 - [ ] Is a secret about to appear in stdout, stderr, argv, shell history, a project file, or a container/CI command body? Stop and use a supported input channel.
 - [ ] Is a secret retrieval command being run alone through an agent tool? Do not run it.
 - [ ] Is a consumer's stdin/environment/file interface documented? Verify before writing the example.
-- [ ] Was a new secret generated? Offer to store it in Proton Pass.
+- [ ] Was a new secret generated? Offer to store it in the owning store; an organization secret gets its organization and collection.
 - [ ] Is varlock in use? Only `load --agent`, `run`, and `scan` go through agent tools; telemetry is disabled.
