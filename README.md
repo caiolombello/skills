@@ -169,7 +169,7 @@ replacing them.
 | Skill | What it does |
 |-------|--------------|
 | [`architecture-diagrams`](./architecture-diagrams) | Create and review professional, editable Draw.io or Excalidraw diagrams for software, cloud, Kubernetes, C4, topology, sequence, BPMN, and infrastructure, with official icon provenance and structural/visual validation. |
-| [`awscli-workflows`](./awscli-workflows) | **tooling-specific: requires `aws`.** Safety rules: explicit `--profile`/`--region`, read-before-write, dry-run patterns, IAM key rotation, assume-role chains. |
+| [`awscli-workflows`](./awscli-workflows) | **tooling-specific: requires `aws`.** Read-only inventory, diagnosis and verification with explicit `--profile`/`--region`, target pre-flight and output control. Infrastructure changes are routed to Terraform (`terraform-iac-expert`). |
 | [`aws-security-architecture`](./aws-security-architecture) | Preventive AWS security architecture and review across accounts, identity, network and edge (WAF, Network Firewall, DNS Firewall, certificates), data, logging, workloads, and cross-account automation. |
 | [`aws-security-posture`](./aws-security-posture) | Security Hub / Security Hub CSPM and compliance-control governance, plus rollout, coverage, and cost of GuardDuty, Inspector, Macie, Access Analyzer, Detective, and Security Lake: validate findings, prioritize contextual risk, manage exceptions, plan remediation, and revalidate. |
 | [`aws-security-incident-response`](./aws-security-incident-response) | AWS compromise response for GuardDuty/IAM/root/compute/S3/container/data events: preserve evidence, contain reversibly, eradicate, recover, and improve detections. |
@@ -208,7 +208,8 @@ replacing them.
 | Skill | What it does |
 |-------|--------------|
 | [`handoff`](./handoff) | Produces a concise handoff briefing: what was done, what's pending, important context. |
-| [`rtk-token-optimized-cli`](./rtk-token-optimized-cli) | **tooling-specific: requires [RTK](https://github.com/sigoden/rtk).** When to use RTK to compress noisy CLI output (git diff, kubectl logs, test runners, aws cli). |
+| [`ultrathink`](./ultrathink) | Opt-in rigor preference: edge cases, a security pass and self-review when the user asks for extra care. Does not change model or effort. |
+| [`rtk-token-optimized-cli`](./rtk-token-optimized-cli) | **tooling-specific: requires [RTK](https://github.com/rtk-ai/rtk).** When to use RTK to compress noisy CLI output (git diff, kubectl logs, test runners, aws cli). |
 | [`codex-claude-resume`](./codex-claude-resume) | **tooling-specific: requires Claude Code local session history.** Lists, inspects and imports local Claude Code sessions so you can continue the work in another agent. |
 | [`natural-writing`](./natural-writing) | Write natural messages, emails, group notices, and everyday replies with appropriate voice and formality. Preserve facts and commitments; optional personal samples through `write-like-me`. |
 | [`technical-writing`](./technical-writing) | Structure developer tutorials, how-to guides, references and explanations around the reader's task, verified examples and version scope; complements natural-writing. |
@@ -231,8 +232,8 @@ rules file rather than relying on skill discovery alone.
 
 ## Install (tiered)
 
-For review, `code-review` owns the risk-based finding policy; `review-code`
-remains a compatibility entry point. `doubt-driven-review` is an optional
+For review, `code-review` owns the risk-based finding policy.
+`doubt-driven-review` is an optional
 independent challenge for consequential uncertainty, and
 `receiving-code-review` handles verified feedback. Opening a PR belongs to
 `pr-workflow`; ongoing requested monitoring belongs to `pr-followup`.
@@ -247,9 +248,14 @@ certify native discovery, host approvals, or production behavior.
 | Manifest | Purpose |
 |---|---|
 | `install-manifests/codex-keep.txt` | Existing public keep-set |
-| `install-manifests/frontend.txt` | Focused frontend design, implementation and AI subset |
-| `install-manifests/codex-on-demand.txt` | Domain-specific candidates; select what is relevant |
-| `install-manifests/codex-keep.local.txt` | Gitignored private/company subset; explicitly opt in |
+| `install-manifests/codex-on-demand.txt` | Situational skills; select what is relevant |
+| `install-manifests/frontend.txt` | Focused frontend design, implementation, AI interface and web discoverability subset |
+| `install-manifests/review.txt` | Code review, review follow-up and evidence |
+| `install-manifests/aws-infra.txt` | AWS infrastructure, security and recovery work |
+| `install-manifests/agent-workflows.txt` | Optional agent runtime and verification workflows |
+| `install-manifests/writing.txt` | Messages and articles |
+| `install-manifests/content.txt` | Optional content production workflows |
+| `install-manifests/codex-keep.local.txt` | Gitignored private/company subset; copy from `codex-keep.local.example.txt` and explicitly opt in |
 
 Use [the selective installer and native provider instructions](setup/README.md).
 Do not bulk-install the library or run a prune operation as part of installation.
@@ -278,7 +284,7 @@ separate concerns.
 
 Validate with `skill-creator/scripts/quick_validate.py` and optional trigger evals via `skill-creator-opencode/`.
 
-See [`skill-creator-opencode/SMOKE-AUDIT-2026-05-10.md`](./skill-creator-opencode/SMOKE-AUDIT-2026-05-10.md) for an earlier trigger quality report.
+See [`skill-creator-opencode/SMOKE-AUDIT-2026-05-10.md`](./skill-creator-opencode/SMOKE-AUDIT-2026-05-10.md) for a historical trigger quality report (a 2026-05-10 snapshot; skill names and descriptions have changed since).
 
 ## Credits
 
