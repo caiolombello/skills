@@ -30,7 +30,7 @@ For voice matching and general prose editing, use [`natural-writing`](../natural
 - Prefer precise explanations and available evidence over abstract adjectives. Do not require a number, anecdote, disagreement, or named tool in every section. If detail is unavailable, narrow or qualify the claim; never manufacture it.
 - Let headings and lists help navigation. A tutorial may need numbered steps, a comparison may need a table, and a long post may earn a recap. Remove them when they repeat the text or impose a generic essay structure.
 - Preserve the meaning, useful sentences, and degree of certainty of the source. Do not silently change dates, prices, examples, recommendations, or technical terms while translating or editing.
-- Avoid em dashes, en dashes, double hyphens, and spaced hyphens as sentence connectors in newly written prose. Preserve grammatical hyphens, code, URLs, ranges, negative numbers, and exact quotations. Respect an explicit request for a different style.
+- Follow the author's stated punctuation preferences, including any dash-avoidance rule, as described in step 4 of [natural-writing](../natural-writing/SKILL.md). Preserve grammatical hyphens, code, URLs, ranges, negative numbers, and exact quotations.
 - Read for repetition and pacing. Split or join sentences when meaning calls for it, without chasing sentence-length variance or injecting fragments.
 
 For a draft dense with stock language, consult [references/ai-tells.md](references/ai-tells.md). Review structure and unsupported claims before vocabulary. An unusual word, a real contrast, or a conventional heading is not automatically a defect.

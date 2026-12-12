@@ -1,6 +1,6 @@
 ---
 name: codex-claude-resume
-description: Use when the user wants to recover, inspect, list, or continue a Claude Code conversation from local session history in the current repository or by session id/name.
+description: Use when continuing, in a non-Claude agent such as Codex or OpenCode, a Claude Code conversation from local session history, in the current repository or by session id or name. In Claude Code itself, use /resume.
 ---
 
 # codex-claude-resume
@@ -18,14 +18,10 @@ Do not use this skill for remote Claude APIs or web conversations. This skill on
 
 ## Helper
 
-Run the helper script (path depends on where you installed the skill):
+Run the helper script. `<skill-path>` is the folder that contains this SKILL.md, wherever the skill is installed:
 
 ```bash
-# Claude Code / generic install
-python3 ~/.claude/skills/codex-claude-resume/claude_resume.py
-
-# OpenCode install
-python3 ~/.config/opencode/skills/codex-claude-resume/claude_resume.py
+python3 <skill-path>/claude_resume.py list --cwd "$PWD" --json
 ```
 
 Always pass the current repository path:

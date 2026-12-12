@@ -1,6 +1,6 @@
 ---
 name: skill-creator-opencode
-description: 'Adapter that lets the official Anthropic skill-creator evaluation loop run against OpenCode instead of Claude Code. Use when the user wants to run `run_eval` / trigger benchmarks against OpenCode (opencode run --format json) using whichever model they are currently using, instead of depending on the `claude` CLI. Ships a drop-in `run_eval_opencode.py` that mirrors the upstream run_eval.py API (--eval-set, --skill-path, --model, --runs-per-query, --trigger-threshold), detects skill triggering by scanning OpenCode''s JSON event stream for `tool_use` events with `tool: "skill"`, and creates a disposable probe in a unique temporary OpenCode project for description overrides. Does NOT cover the rest of the skill-creator loop (improve_description, run_loop, eval-viewer) — those still need adaptation.'
+description: "Use when running the skill-creator trigger evaluation (run_eval) against OpenCode instead of the claude CLI. Ships run_eval_opencode.py with the same CLI as run_eval.py. Does not cover improve_description, run_loop, or eval-viewer."
 ---
 
 # skill-creator-opencode
@@ -22,7 +22,7 @@ None of that works for an OpenCode-based workflow. This adapter swaps:
 | Invocation | `claude -p <query> --output-format stream-json` | `opencode run --format json <query>` |
 | Description override | `.claude/commands/<id>.md` in project root | Disposable project-local skill under a unique temporary OpenCode project |
 | Trigger signal | `tool_use.name == "Skill"` + probe id in `input.skill` | `tool_use` event `part.tool == "skill"` + `part.state.input.name` matches probe name |
-| Model selection | `--model <id>` | `--model provider/model` (e.g. `anthropic/claude-haiku-4-5`) |
+| Model selection | `--model <id>` | `--model provider/model` (a model id from `opencode models`) |
 
 ## When to use
 
@@ -41,7 +41,7 @@ Do **not** use when:
 
 ```bash
 # 1. Write an eval set (same schema as skill-creator)
-cat > /tmp/eval.json <<'EOF'
+cat > ./eval.json <<'EOF'
 [
   {"query": "preciso escrever um Dockerfile seguro para um servico node em producao", "should_trigger": true},
   {"query": "como faco um diagrama ER para postgres", "should_trigger": false}
@@ -50,9 +50,9 @@ EOF
 
 # 2. Run against the currently-active OpenCode model
 python3 skill-creator-opencode/scripts/run_eval_opencode.py \
-  --eval-set /tmp/eval.json \
-  --skill-path ~/Documents/Personal/skills/container-image-hardening \
-  --model anthropic/claude-haiku-4-5 \
+  --eval-set ./eval.json \
+  --skill-path <repo>/<skill-name> \
+  --model <provider/model> \
   --runs-per-query 3 \
   --trigger-threshold 0.5 \
   --verbose

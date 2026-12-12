@@ -28,17 +28,29 @@ MCP and its SDKs evolve quickly. At the start of each task:
    evaluate a prerelease;
 5. pin the dependency and keep protocol/SDK compatibility tests in CI.
 
-Snapshot on 2026-07-23:
+### Revision branch
 
-- `/specification/latest` resolves to stable revision `2025-11-25`;
-- the Python SDK `main` documents v2 as prerelease and v1.x as the production
-  line;
-- the TypeScript SDK `main` documents v2 as beta and v1.x as the production
-  line.
+Resolve the current revision from
+`https://modelcontextprotocol.io/specification/versioning` and read its
+lifecycle, versioning, and transport pages before writing lifecycle code or
+tests. Per the official versioning page, the two families differ:
 
-Those SDK transitions were scheduled to change shortly after this snapshot.
-Do not preserve this snapshot as an assumption: verify live before selecting
-an API or dependency.
+- **Handshake-based revisions** (`2025-11-25` and earlier): a session starts
+  with an `initialize` handshake.
+- **Per-request revisions** (`2026-07-28` and later): there is no negotiation
+  handshake. Every request declares its protocol version in `_meta`
+  (`io.modelcontextprotocol/protocolVersion`, also the `MCP-Protocol-Version`
+  header on Streamable HTTP); the server accepts or rejects each request
+  independently and answers an unsupported version with
+  `UnsupportedProtocolVersionError`. Servers must implement `server/discover`.
+  Protocol-level sessions and `Mcp-Session-Id` are removed from Streamable
+  HTTP (per the 2026-07-28 changelog).
+- Supporting both eras has its own rules (the spec's "Backward Compatibility
+  with Initialization-Based Versions"): follow that page rather than inventing
+  a probe.
+
+Choose the branch from the revision(s) the project must support, record it,
+and write the tests below for that branch.
 
 Prefer an official, maintained SDK. The official SDK catalog classifies SDKs by
 feature completeness, protocol support, and maintenance commitment. A lower
@@ -60,8 +72,9 @@ execution safety at its own boundary.
 | Sampling | server request mediated by client | approved model inference | bypassing the host's model/data policy |
 | Elicitation | server request mediated by client/user | collecting required additional input | collecting secrets through an untrusted form or URL |
 
-Declare only supported capabilities, use them only after initialization, and
-honor version/capability negotiation. Experimental extensions need explicit
+Declare only supported capabilities, use them only as the target revision
+allows (after `initialize` for handshake-based revisions), and honor
+version/capability negotiation. Experimental extensions need explicit
 namespacing, compatibility tests, and a downgrade/failure policy.
 
 ## Tool contract pattern
@@ -121,7 +134,7 @@ permission.
 ## Server implementation sequence
 
 1. Initialize the official SDK using the project's established runtime.
-2. Implement lifecycle and capability negotiation.
+2. Implement lifecycle and capability negotiation for the target revision.
 3. Add one read-only capability with strict input/output schemas.
 4. Put authentication and authorization middleware before dispatch, then
    enforce object/action authorization again in the handler.
@@ -140,7 +153,8 @@ without a transport and reused without duplicating policy.
 
 1. Maintain explicit server identities and configuration; display the exact
    local executable/arguments or remote origin before consent.
-2. Negotiate protocol version and capabilities before operation.
+2. Negotiate or declare protocol version and capabilities as the target
+   revision requires, before operation.
 3. Namespace tools by verified server identity and reject ambiguous routing.
 4. Validate discovered schemas and cap catalog size.
 5. Treat descriptions, annotations, prompts, resources, and results as
@@ -174,13 +188,14 @@ route typed calls through the same broker and approval rules as direct calls.
 - production TLS and controlled origin;
 - validate `Origin`; local servers bind to loopback, not all interfaces;
 - authorization on every request;
-- `MCP-Protocol-Version` on subsequent requests where required by the
-  negotiated specification;
+- `MCP-Protocol-Version` where the target revision requires it;
 - bounded request bodies, streams, resumability buffers, sessions, and event
   queues;
 - safe CORS, reverse-proxy, timeout, rate-limit, and error configuration;
 - SSRF-safe OAuth discovery and redirects;
-- session IDs random, expiring, principal-bound, and never authentication.
+- where the target revision uses sessions, session IDs random, expiring,
+  principal-bound, and never authentication; where it has no protocol-level
+  sessions, no state keyed to a connection.
 
 Prefer current standard transports. Add a custom transport only when the
 requirement cannot be met otherwise and document its authentication,
@@ -191,8 +206,11 @@ contract.
 
 ### Protocol and contracts
 
-- initialize is first; incompatible versions fail closed;
-- only negotiated capabilities are used;
+- version handling per the target revision: `initialize` first for
+  handshake-based revisions; for per-request revisions, a missing or
+  unsupported version yields the specified error; incompatible versions fail
+  closed;
+- only declared/negotiated capabilities are used;
 - pagination, cancellation, timeout, progress, errors, and shutdown behave as
   specified;
 - valid tool calls and results conform to input/output schemas;
@@ -206,10 +224,12 @@ contract.
 - missing, invalid, expired, wrong-issuer, and wrong-audience tokens fail;
 - insufficient scope returns denial without data;
 - object/tenant ownership is checked after canonicalization;
-- authorization runs on every request in a session;
+- authorization runs on every request, including within a session where
+  sessions exist;
 - inbound bearer token never appears in a downstream request;
 - reduced scopes work and privileged scopes elevate incrementally;
-- stolen/guessed session IDs and cross-user queued events fail.
+- stolen/guessed session IDs and cross-user queued events fail (for revisions
+  that have sessions).
 
 ### Injection and boundary abuse
 
@@ -284,12 +304,12 @@ fixed version into a permanent minimum; check current advisories and releases.
 
 ## Primary sources
 
-Reviewed 2026-07-23. Resolve the latest stable revision and SDK documentation
-again before implementation.
+Resolve the latest stable revision and SDK documentation again before
+implementation.
 
 - MCP latest specification: https://modelcontextprotocol.io/specification/latest
-- MCP versioning:
-  https://modelcontextprotocol.io/docs/learn/versioning
+- MCP versioning (current revision, negotiation):
+  https://modelcontextprotocol.io/specification/versioning
 - MCP lifecycle:
   https://modelcontextprotocol.io/specification/latest/basic/lifecycle
 - MCP tools:

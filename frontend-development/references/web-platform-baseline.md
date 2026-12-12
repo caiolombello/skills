@@ -106,8 +106,8 @@ Vanilla platform guidance still applies inside frameworks:
 publishes searchable, eval-calibrated guides for these patterns. Use it when it is
 available and network use is acceptable; it is a source, not a mandatory first step.
 
-- Pin the CLI version instead of `@latest`; reviewed version 1.0.0 on 2026-11-13. Running `npx` downloads and executes package code, so treat a version bump like any dependency update.
-- `npx -y modern-web-guidance@1.0.0 search "<2-5 word capability>"`, then `retrieve "<id>"`. Search one capability per query, without framework or product names.
+- Pin the CLI version you reviewed instead of `@latest`. Running `npx` downloads and executes package code, so treat a version bump like any dependency update.
+- `npx -y modern-web-guidance@<reviewed-version> search "<2-5 word capability>"`, then `retrieve "<id>"`. Search one capability per query, without framework or product names.
 - `legacy-scan <path> --json` covers only a deterministic subset of patterns; use it only for an explicit broad modernization or audit request, and verify each finding before editing.
 - Cross-check retrieved guidance against the project's support policy and installed framework versions. Report which guides shaped non-obvious choices when that helps the reviewer.
 - When the network or approval is unavailable, use MDN and web.dev directly through [`docs-verified-coding`](../../docs-verified-coding).
