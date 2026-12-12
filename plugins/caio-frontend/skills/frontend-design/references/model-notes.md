@@ -26,7 +26,7 @@ Most of the gap between an average and an excellent UI comes from four inputs, n
 ## OpenAI models in Codex
 
 - **Invoke explicitly** for UI work: `$frontend-design` (and `$frontend-development` for production code). Implicit selection depends on the description matching the request.
-- **Reasoning effort:** start at the model's default (medium for GPT-5.5). OpenAI's GPT-5.4 frontend guidance reports that low or medium effort often yields stronger frontend results than high; raise effort only when a comparison on your own tasks shows a gain.
+- **Reasoning effort:** start at the model's default. OpenAI's frontend guidance for earlier GPT versions reported that low or medium effort often yielded stronger frontend results than high; check the current guidance for your model, and raise effort only when a comparison on your own tasks shows a gain.
 - **Literal reading:** recent GPT models follow instructions literally and thoroughly. This skill is written as decision rules ("default to X unless the brief says Y"). Avoid adding contradictory absolutes in `AGENTS.md`; phrase extra rules as defaults with exceptions.
 - **Give it eyes:** Codex can run `visual_qa.mjs` and inspect the PNGs with its image viewer tool (`view_image`), or you can attach screenshots (`codex -i shot.png`). If image input is unavailable, the audit's text findings still apply; the report must say "visually unverified".
 - **Scope control:** some GPT versions write more than the spec asks. The brief's "Out of scope" line and "the smallest complete version" in the prompt keep features from multiplying.
