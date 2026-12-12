@@ -308,6 +308,44 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.transaction(), first)
         self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
 
+    def test_user_content_named_like_generated_files_is_preserved(self):
+        cases = {
+            "node_modules/keep.txt": "node_modules in an installed copy",
+            "notes.pyc": "a stray .pyc outside __pycache__",
+            "data.pyc/important.txt": "a folder that only looks like a cache file",
+            "scripts/__pycache__/notes.txt": "a cache folder with other content",
+        }
+        for relative, label in cases.items():
+            with self.subTest(label):
+                shutil.rmtree(self.home, ignore_errors=True)
+                (self.source / "references/test.md").write_text("original reference\n")
+                self.run_cli("--apply")
+                tx = self.transaction()
+                kept = self.target / relative
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                kept.write_text("mine")
+                (self.source / "references/test.md").write_text("update")
+                self.assertIn("preserve it", self.run_cli("--apply", success=False).stderr)
+                self.run_cli("--rollback", tx, "--apply", success=False, default=False)
+                self.assertEqual(kept.read_text(), "mine")
+                self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
+
+    def test_backup_keeps_caches_found_in_the_destination(self):
+        (self.source / "scripts").mkdir()
+        (self.source / "scripts/helper.py").write_text("print('ok')\n")
+        self.run_cli("--apply")
+        cache = self.target / "scripts/__pycache__"
+        cache.mkdir()
+        (cache / "helper.cpython-39.pyc").write_bytes(b"installed cache")
+        (self.source / "references/test.md").write_text("update")
+        self.run_cli("--apply")
+        tx = self.transaction()
+        backup = self.state() / "backups" / tx / "0"
+        self.assertEqual((backup / "scripts/__pycache__/helper.cpython-39.pyc").read_bytes(), b"installed cache")
+        self.run_cli("--rollback", tx, "--apply", default=False)
+        self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
+        self.assertEqual((cache / "helper.cpython-39.pyc").read_bytes(), b"installed cache")
+
     def test_records_written_before_cache_filtering_still_match(self):
         self.run_cli("--apply")
         (self.source / "references/test.md").write_text("update")

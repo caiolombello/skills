@@ -18,7 +18,7 @@ SKILLS = ("frontend-design", "frontend-development", "ai-interface-design")
 
 
 def entries(tree):
-    return list(walk(tree)) if tree.is_dir() and not tree.is_symlink() else []
+    return list(walk(tree, source=True)) if tree.is_dir() and not tree.is_symlink() else []
 
 
 def payload(tree):

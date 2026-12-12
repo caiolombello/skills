@@ -103,7 +103,7 @@ def evaluation(path, repo, report, known=None):
 def inspect_skill(path, repo, report, bucket, private=()):
     # Do not parse external sources reached via a skill or payload symlink.
     # Generated folders (node_modules, caches) are not payload and are skipped.
-    links = [path] if path.is_symlink() else [p for p in walk(path) if p.is_symlink()]
+    links = [path] if path.is_symlink() else [p for p in walk(path, source=True) if p.is_symlink()]
     if links:
         for link in links:
             add(report, "error", "source-link", link, "source payload symlink; not inspected")
@@ -111,7 +111,7 @@ def inspect_skill(path, repo, report, bucket, private=()):
     try:
         metadata(path)
         report[bucket].append(path.name)
-        for doc in walk(path):
+        for doc in walk(path, source=True):
             if doc.suffix == ".md" and doc.is_file():
                 local_references(doc, repo, report, private)
     except (ValueError, OSError) as error:
@@ -222,7 +222,7 @@ def installed(report, repo, home, providers):
                         status = "foreign-link"  # No content read through unknown links.
                 elif skill_name in source and target.is_dir():
                     if skill_name not in desired_cache:  # Same source for every root/provider.
-                        desired_cache[skill_name] = fingerprint(source[skill_name])
+                        desired_cache[skill_name] = fingerprint(source[skill_name], source=True)
                     current, desired = fingerprint(target), desired_cache[skill_name]
                     record = owned.get(str(target), owned.get(str(actual), {}))
                     recorded = normalize(record.get("fingerprint")) if isinstance(record, dict) else None
