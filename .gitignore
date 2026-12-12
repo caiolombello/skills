@@ -18,6 +18,8 @@ __pycache__/
 credentials*
 # Private / company-specific skills (avoid leaking to public repo)
 opsteam-docs/
+# Workspace-specific conventions (client names, internal routing) stay local
+delivery-coordination/references/workspace-jira-conventions.md
 
 # Local install overrides
 install-manifests/codex-keep.local.txt

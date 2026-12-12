@@ -61,9 +61,12 @@ Record:
 - Who can set priority, commit capacity, assign owners, accept scope, and close
   work.
 
-If Jira is involved, read
-[references/workspace-jira-conventions.md](references/workspace-jira-conventions.md)
-before drafting or writing client-scoped cards.
+If Jira is involved, read the workspace's Jira conventions before drafting or
+writing client-scoped cards. They are private to each workspace: use the local
+`references/workspace-jira-conventions.md` when it exists (it is kept out of
+this repository) or the project rules file. If neither describes how the board
+routes client work, ask instead of guessing a field, issue type, or client
+code.
 
 ### 2. Read current state
 
