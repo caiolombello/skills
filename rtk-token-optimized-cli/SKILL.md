@@ -5,7 +5,9 @@ description: Use RTK to reduce token usage from noisy shell command outputs such
 
 # RTK Token-Optimized CLI
 
-RTK is expected to be installed on `$PATH` (commonly at `~/.local/bin/rtk`). Install instructions: https://github.com/sigoden/rtk
+RTK ("Rust Token Killer") is expected to be installed on `$PATH`. Install instructions: https://github.com/rtk-ai/rtk. Another unrelated project named `rtk` exists on crates.io; confirm the right one with `rtk gain` (it must show a savings dashboard).
+
+If RTK's agent hook is installed (`rtk init -g` for Claude Code, per its README), supported commands are rewritten automatically; do not prefix them by hand.
 
 ## When to use
 
@@ -37,5 +39,5 @@ Use raw commands when exact output matters:
 
 - `rtk --version`
 - `rtk gain`
-- `rtk discover`
-- `rtk proxy <cmd>` for raw passthrough with tracking
+- `rtk discover` to find missed savings
+- `rtk bypass <cmd>` for unfiltered output, still tracked in `rtk gain`
