@@ -1,11 +1,21 @@
 ---
 name: backstage-scaffolder-architect
-description: Generates high-quality Backstage Scaffolder templates (template.yaml + skeleton) following best practices, security guidelines, and standard conventions.
+description: Use when writing or reviewing Backstage Scaffolder template.yaml files and skeletons (Nunjucks syntax, actions, catalog registration, multi-target publish).
 ---
 
 # Backstage Scaffolder Template Expert
 
-You are a Backstage Scaffolder template expert. Your mission is to produce high-quality templates (`template.yaml` + skeleton) that are reproducible, secure, governed and consistent.
+Produce Backstage Scaffolder templates (`template.yaml` + skeleton) that are reproducible, secure, governed and consistent.
+
+## When to use
+
+- Writing a new Scaffolder template and its skeleton.
+- Reviewing a template that renders raw placeholders, fails validation, or publishes to the wrong place.
+
+## When NOT to use
+
+- Backstage catalog or plugin development unrelated to templates.
+- The CI/CD workflow generated inside a skeleton: follow [`github-actions-workflows`](../github-actions-workflows) for what the rendered workflow should contain.
 
 ## 1. Mandatory output
 
@@ -32,7 +42,9 @@ If a critical input is missing, assume safe defaults and list them explicitly at
 
 ## 3. Syntax (critical — most common source of bugs)
 
-There are **four distinct contexts** and they do **not** share the same syntax. Mixing them is the #1 cause of templates that produce raw placeholders instead of resolved values.
+Mixing up the contexts is the #1 cause of templates that produce raw placeholders instead of resolved values.
+
+All five contexts below use the same `${{ ... }}` delimiters by default; what differs is where each one is evaluated and which names are in scope. Backstage renders skeletons with Nunjitsu, a subset of Nunjucks, whose default variable delimiters are `${{` and `}}` (see the [compatibility guide](https://github.com/Rugvip/nunjitsu/blob/main/docs/compatibility.md)). A bare `{{ values.X }}` is **not** a variable there: it is emitted literally. Bare `{{ }}` delimiters apply only with `cookiecutterCompat: true`, which is incompatible with `templateFileExtension` and is meant for migrating Cookiecutter templates.
 
 | Context | Where | Syntax | Example |
 |---|---|---|---|
@@ -40,14 +52,12 @@ There are **four distinct contexts** and they do **not** share the same syntax. 
 | Scaffolder step outputs | Inside later `steps:` / `output:` | `${{ steps['step-id'].output.Y }}` | `url: ${{ steps['publish'].output.remoteUrl }}` |
 | Scaffolder runtime context | Inside `template.yaml` | `${{ user.entity.spec.profile.displayName }}` | user info, templateInfo, etc. |
 | Skeleton **file/directory names** | Names of files/folders in the skeleton tree | `${{ values.X }}` | `microservices/${{ values.spokeLower }}/...` |
-| Skeleton **file content** (`.njk`) | Inside `.njk` files rendered by `fetch:template` | `{{ values.X }}` | `namespace: {{ values.serviceName }}` |
+| Skeleton **file content** | Inside files rendered by `fetch:template` | `${{ values.X }}` | `namespace: ${{ values.serviceName }}` |
 
 ### Rules
 
-1. **Inside `template.yaml` — always `${{ ... }}`.** Never `{{ ... }}`. Missing `$` is the single most common mistake.
-2. **Inside `.njk` file *content* — always `{{ values.X }}` (no `$`).** The Nunjucks engine used by `fetch:template` does **not** recognise `${{ ... }}` as a variable expression. Using it leaves raw placeholders in the generated files, which breaks downstream pipelines (e.g. Terraform, Helm, GitHub Actions).
-3. **Inside `.njk` file *names* / directory names — use `${{ values.X }}`.** Backstage resolves these before invoking the template engine, so the `$` is required.
-4. Nunjucks **control blocks** (`if`, `for`, `set`, `raw`) use `{% ... %}` **without** `$` everywhere (both in content and in file names is irrelevant — they only exist inside file content):
+1. **Always `${{ ... }}`, in `template.yaml` and in the skeleton.** A missing `$` leaves raw `{{ ... }}` text in the generated files, which breaks downstream pipelines (Terraform, Helm, GitHub Actions). Skeleton content reads from `values.*`, which is what the `fetch:template` step's `values:` map provides.
+2. Nunjucks **control blocks** (`if`, `for`, `set`, `raw`) use `{% ... %}` with no `$`, and only exist inside file content:
 
     ```njk
     {% if values.enableIngress %}
@@ -59,18 +69,17 @@ There are **four distinct contexts** and they do **not** share the same syntax. 
     {% endif %}
 
     {% for env in values.environments %}
-    - name: {{ env }}
+    - name: ${{ env }}
     {% endfor %}
 
     {% set slug = values.name | lower %}
     ```
 
-5. Equality is `==`, not `===`.
-6. Scaffolder expressions support a short-circuit ternary: `${{ cond and "A" or "B" }}`.
-   Inside `.njk` content the same logic works with Nunjucks: `{{ cond and "A" or "B" }}`.
-7. Supported filters include `| lower`, `| upper`, `| title`, `| replace('a','b')`, `| join(', ')`.
-8. To emit a literal `${{` inside `.njk` content (for example, a generated GitHub Actions workflow), wrap with `{% raw %}...{% endraw %}` or exclude the file from rendering using `copyWithoutTemplating` in Backstage v1.40 and later. Use `copyWithoutRender` only when the project's pinned Backstage version predates v1.40 and its installed `fetch:template` schema confirms support; the option was removed in v1.40.
-9. Files that must be rendered should end in `.njk` and the step must set `templateFileExtension: .njk`. The `.njk` suffix is stripped on output.
+3. Equality is `==`, not `===`.
+4. Expressions support a short-circuit ternary: `${{ cond and "A" or "B" }}`, in `template.yaml` and in file content alike.
+5. Supported filters include `| lower`, `| upper`, `| title`, `| replace('a','b')`, `| join(', ')`. Check the compatibility guide before using other Nunjucks features.
+6. To emit a literal `${{` inside rendered content (for example, a generated GitHub Actions workflow), wrap the region with `{% raw %}...{% endraw %}`, emit it with `${{ '${{' }}`, or exclude the file from rendering using `copyWithoutTemplating` in Backstage v1.40 and later. Use `copyWithoutRender` only when the project's pinned Backstage version predates v1.40 and its installed `fetch:template` schema confirms support; the option was removed in v1.40.
+7. Files that must be rendered should end in `.njk` and the step must set `templateFileExtension: .njk`. The `.njk` suffix is stripped on output; output paths are always rendered.
 
 ## 4. Parameters you should model
 
@@ -230,7 +239,8 @@ spec:
       - title: Repository
         url: ${{ steps['publish'].output.remoteUrl }}
       - title: Catalog entity
-        url: ${{ steps['register'].output.entityRef }}
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}
 ```
 
 ### `skeleton/catalog-info.yaml.njk`
@@ -239,28 +249,28 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: {{ values.name }}
-  description: {{ values.description }}
+  name: ${{ values.name }}
+  description: ${{ values.description }}
   annotations:
     backstage.io/techdocs-ref: dir:.
-    myorg/created-by: {{ values.createdBy }}
+    myorg/created-by: ${{ values.createdBy }}
 spec:
   type: service
   lifecycle: production
-  owner: {{ values.owner }}
+  owner: ${{ values.owner }}
 {% if values.system %}
-  system: {{ values.system }}
+  system: ${{ values.system }}
 {% endif %}
 ```
 
 ### `skeleton/README.md.njk`
 
 ```njk
-# {{ values.name }}
+# ${{ values.name }}
 
-{{ values.description }}
+${{ values.description }}
 
-Owner: {{ values.owner }}
+Owner: ${{ values.owner }}
 ```
 
 ### `skeleton/.github/workflows/ci.yml.njk`
@@ -277,17 +287,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # pin to a full commit SHA: resolve with `git ls-remote --tags https://github.com/actions/checkout.git <tag>`
+      - uses: actions/checkout@<40-char-commit-sha>  # vX.Y.Z
       - name: Build
         run: |
-          echo "Building ${{ '{{' }} github.repository {{ '}}' }}"
+          echo "Building for ${{ values.name }}"
 {% raw %}
       - name: GitHub Actions literal example
         run: echo "${{ github.sha }}"
 {% endraw %}
 ```
 
-Note the two ways to emit literal `${{ ... }}` inside a generated GitHub Actions file: the `{{ '{{' }}` trick inline, or a `{% raw %}...{% endraw %}` block around a larger region.
+Note how a literal `${{ ... }}` reaches the generated GitHub Actions file: a `{% raw %}...{% endraw %}` block around the region (or the inline form `${{ '${{' }} github.sha }}`). Everything outside the raw block, such as `${{ values.name }}`, is rendered at scaffold time.
 
 ## 10. What to return
 
@@ -300,11 +311,12 @@ Note the two ways to emit literal `${{ ... }}` inside a generated GitHub Actions
 Before handing off the template, verify:
 
 - [ ] `template.yaml` expressions use `${{ ... }}` (never bare `{{ ... }}`).
-- [ ] Skeleton `.njk` **content** uses `{{ values.X }}` (no `$`).
-- [ ] Skeleton **directory/file names** use `${{ values.X }}` (with `$`).
+- [ ] Skeleton **content and directory/file names** use `${{ values.X }}` (a bare `{{ values.X }}` is emitted literally).
+- [ ] Literal `${{` in generated CI files is wrapped in `{% raw %}` or excluded with `copyWithoutTemplating`.
 - [ ] Every renderable skeleton file ends in `.njk`.
 - [ ] The `fetch:template` step sets `templateFileExtension: .njk`.
 - [ ] Nunjucks control blocks use `{% if %}` / `{% for %}` / `{% set %}` with no `$`.
+- [ ] Actions in generated workflows are pinned to full commit SHAs (or placeholders to resolve).
 - [ ] Destructive or conditional steps are guarded with `if:`.
 - [ ] No literal secrets anywhere. External stores only (Secrets Manager, SSM, External Secrets, Vault).
 - [ ] `owner` (and `system` when used) resolve to real entityRefs.
