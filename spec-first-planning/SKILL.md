@@ -1,6 +1,6 @@
 ---
 name: spec-first-planning
-description: 'Use for non-trivial or vague features and decisions about which module or service should own a responsibility. Write a lightweight spec and ordered tasks before code. Skip one-line fixes, renames, and obvious single-file changes.'
+description: 'Use once the goal is clear but the work is non-trivial: write a lightweight spec and ordered tasks before code, or decide which module or service owns a responsibility. If the idea itself is still vague, use brainstorming first. Skip one-line fixes and renames.'
 ---
 <!-- Inspired by addyosmani/agent-skills spec-driven-development + planning-and-task-breakdown (MIT) and awslabs/aidlc-workflows adaptive depth and traceability (MIT-0). See ../CREDITS.md -->
 
@@ -17,7 +17,7 @@ This skill fuses two disciplines: **specify what we are building** and **break i
 - The change touches multiple files or modules.
 - About to make an architectural decision.
 - Task would take more than ~30 minutes to implement.
-- User says "plan", "break down", "design", "scope out", "estimate".
+- User asks to plan, break down, scope out, or estimate non-trivial work (if the idea is still vague, start with [`brainstorming`](../brainstorming)).
 
 ### When NOT to use
 
@@ -64,46 +64,7 @@ Correct me now or I'll proceed with these.
 
 ### The 7-section spec
 
-A good spec is short and scannable — not a novel. Target 1-2 pages.
-
-```markdown
-# Spec: <Feature / Project Name>
-
-## 1. Objective
-<What we are building and why. Who is the user. What success looks like.
- Acceptance criteria from the user's POV.>
-
-## 2. Scope
-### In scope
-- <thing 1>
-- <thing 2>
-
-### Out of scope (explicitly)
-- <thing the reader might expect but we are NOT doing>
-- <thing postponed to a follow-up>
-
-## 3. Constraints
-- <Tech stack + versions (reference project-rules-file for the stable part)>
-- <Performance / latency / size budgets>
-- <Compliance / security requirements>
-- <Deadlines, if hard>
-
-## 4. Open questions
-- <Explicit list of questions the human must answer before we move to Plan>
-- <Any ambiguity you surfaced but did not resolve>
-
-## 5. Success criteria
-- <Measurable signal 1: "p95 request latency under 200ms">
-- <Measurable signal 2: "test coverage on new code >= 80%">
-- <Measurable signal 3: "zero CVEs flagged high/critical in dependency audit">
-
-## 6. Risks
-- <Risk: description / likelihood / mitigation>
-
-## 7. References
-- <Link to issue / ticket / design doc / ADR>
-- <Link to related prior art in the repo>
-```
+A good spec is short and scannable, 1-2 pages: Objective, Scope (in and out), Constraints, Open questions, Success criteria, Risks, References. Copy the template from [`references/templates.md`](references/templates.md#spec-7-sections).
 
 **Exit criterion**: the spec is consistent with the request and any decisions needed to proceed are resolved or explicitly recorded. Ask for sign-off only when requested or when a material ambiguity remains; treat prior approval as covering the scope it explicitly approved.
 
@@ -140,46 +101,11 @@ DB schema
 
 ### Decide where a responsibility belongs
 
-When a change crosses module or service boundaries, trace current callers, business rules, write paths and transaction boundaries. Identify who owns the data and invariants and which changes already require coordination. Judge maintainability by how easily a future change can be understood, made in one place, tested and released.
-
-- **Current service.** Keep the responsibility in a cohesive internal module when it shares data invariants, transactions, ownership or a release lifecycle with the current service. Give the module an explicit interface and keep the business rule in one place.
-- **Existing service.** Move the responsibility when another service already owns the capability and its data and can meet the contract, availability and capacity needs of the new callers. Use its supported interface and verify consumer compatibility before moving traffic or writes.
-- **New service.** Extract a service when a cohesive capability has clear data and operational ownership and a concrete need for independent scaling, deployment, security isolation or failure isolation. Check that the benefit covers remote calls, latency and partial failures, data consistency, on-call and deployment overhead. Prefer an internal module when coupling would still force coordinated releases or routine writes to another service's data.
-
-For a material move, name the owner and source of truth, verify real consumers and contract compatibility, and plan migration, cutover, rollback and observability.
+When a change crosses module or service boundaries, load [`references/ownership.md`](references/ownership.md): trace callers, rules, write paths, and data ownership, then choose current service, existing service, or new service.
 
 ### Approach document
 
-```markdown
-# Plan: <Feature>
-
-## Approach
-<3-5 sentences describing how we will solve it. Name the key design decisions.>
-
-## Dependency graph
-<The map from above, or a list>
-
-## Technical decisions
-- <Decision 1: chose X over Y because ...>
-- <Decision 2: reusing existing pattern from src/...>
-
-## Testing strategy
-<Unit / integration / e2e mix. Where tests will live. What each layer validates.>
-
-## Rollout
-<Feature flags? Migrations? Sequenced deploys? Backfills?>
-
-## Lifecycle coverage
-<Security, compliance, rollback, observability, support and ownership.
- Mark irrelevant concerns N/A with a reason.>
-
-## Traceability
-| Requirement / risk | Task | Verification | Status |
-|---|---|---|---|
-
-## Risks revisited
-<Anything the codebase reading revealed that was not in the spec>
-```
+Write the plan as: Approach, Dependency graph, Technical decisions, Testing strategy, Rollout, Lifecycle coverage, Traceability table, Risks revisited. Template: [`references/templates.md`](references/templates.md#approach-document).
 
 **Exit criterion**: the approach is consistent with the approved scope and required decisions are resolved or recorded. Ask for sign-off only when requested or when a material ambiguity remains; this phase remains planning-only and does not authorize code by itself.
 
@@ -195,28 +121,7 @@ Decompose the plan into small, ordered, verifiable tasks. Prefer **vertical slic
 
 ### Task template
 
-```markdown
-## Task N: <imperative title>
-
-**Description**: one paragraph — what this accomplishes.
-
-**Acceptance criteria** (observable, testable):
-- [ ] <specific condition>
-- [ ] <specific condition>
-
-**Verification**:
-- [ ] Tests pass: `<exact test command>`
-- [ ] Build succeeds: `<exact build command>`
-- [ ] Manual check: <what to look at>
-
-**Dependencies**: <task numbers this depends on, or "None">
-
-**Traces to**: <requirement, success criterion, or risk ID>
-
-**Files likely touched**:
-- `<path>`
-- `<path>`
-```
+Each task has a description, observable acceptance criteria, exact verification commands, dependencies, a trace to a requirement or risk, and likely files. Template and a worked example: [`references/templates.md`](references/templates.md#task-template).
 
 ### Ordering heuristics
 
@@ -224,43 +129,6 @@ Decompose the plan into small, ordered, verifiable tasks. Prefer **vertical slic
 2. **Risk first** — the scariest or most uncertain slice before the easy CRUD. If it fails, you waste one slice, not the whole feature.
 3. **Tracer bullet** — first task proves the full stack wires up, even if almost empty. See [`incremental-implementation`](../incremental-implementation).
 4. **Parallel-friendly** — mark tasks that can run independently so they can be handed to different sessions.
-
-### Example: "user creates and lists tasks"
-
-```markdown
-## Task 1: Tracer — render "No tasks" page
-- Route /tasks returns page with "No tasks yet" (empty state).
-- Verification: `curl localhost:3000/tasks | grep "No tasks"`.
-- Deps: none.
-
-## Task 2: DB migration — tasks table
-- Columns: id, user_id, title, status, created_at, completed_at.
-- Indexes: (user_id, created_at DESC).
-- Verification: `pnpm prisma migrate dev` succeeds; `prisma.task.create` in REPL works.
-- Deps: none.
-
-## Task 3: POST /tasks (create)
-- Zod body schema, ownership-scoped insert.
-- Returns 201 + row; 422 on invalid body.
-- Tests: happy path + validation error.
-- Verification: unit test + curl happy path.
-- Deps: 2.
-
-## Task 4: GET /tasks (list, paginated, owned)
-- Tests: empty / populated / pagination / cross-user isolation.
-- Deps: 2.
-
-## Task 5: UI — NewTaskForm + submission
-- Uses React Hook Form + Zod; optimistic insert.
-- Deps: 3.
-
-## Task 6: UI — TaskList renders real data
-- Loading / empty / populated states.
-- Deps: 4.
-
-## Task 7: Integration test covering full flow
-- Deps: 5, 6.
-```
 
 **Exit criterion**: tasks cover the approved result, essential decisions are resolved, and progress is recorded in the available task tracker. An approved request/plan can already supply this agreement; ask again only for a material unresolved decision.
 
@@ -313,28 +181,28 @@ Plans are hypotheses. When you learn something mid-flight:
 
 Before moving from a phase to the next:
 
+**At every phase boundary**
+- [ ] Required user decisions are resolved; prior approval covers the next phase or a checkpoint was requested.
+
 **Leaving Specify → Plan**
 - [ ] Planning depth is stated and justified.
 - [ ] Assumptions are explicit; essential ones are resolved or tested. Silence is not approval or evidence.
 - [ ] "In scope" and "Out of scope" are both filled.
 - [ ] At least one measurable success criterion.
 - [ ] Open questions either resolved or explicitly deferred.
-- [ ] Required user decisions are resolved; prior approval covers this phase or a checkpoint was requested.
 
 **Leaving Plan → Tasks**
 - [ ] Read the relevant code end-to-end.
 - [ ] Dependency map exists.
 - [ ] Testing strategy stated.
-- [ ] Required user decisions are resolved; prior approval covers this phase or a checkpoint was requested.
 
 **Leaving Tasks → Implement**
 - [ ] Every task has description, acceptance criteria, verification, dependencies, files.
 - [ ] Every task traces to a requirement, success criterion, or risk.
-- [ ] Task 1 is a tracer bullet.
+- [ ] Standard depth and above: task 1 is a tracer bullet.
 - [ ] Dependencies form a DAG (no cycles).
 - [ ] Risk-first or scary-part-first is respected.
-- [ ] Required user decisions are resolved; prior approval covers this phase or a checkpoint was requested.
-- [ ] Todos are in the agent's task tracker.
+- [ ] Standard depth and above: todos are in the agent's task tracker.
 
 **During Implement**
 - [ ] One task `in_progress` at a time.
