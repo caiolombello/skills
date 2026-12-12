@@ -50,8 +50,13 @@ Doctor checks source frontmatter, public profile entries and inline Markdown
 local links outside fenced examples, plus scenario shape, unique IDs and fixture
 paths in the maintained evaluation datasets. It does not resolve prose/code paths,
 reference-style Markdown links, remote URLs or heading anchors. Missing local
-references are warnings because some target optional/private skills. `--strict`
-also fails on warnings; default exit codes are 0 for no blocking errors, 1 for
+references are warnings because some target optional/private skills. In a git
+checkout, skill folders matched by `.gitignore` or `.git/info/exclude` (not the
+user's global excludes) are private: doctor validates them and lists them
+separately, but they are not part of the public skill set, profiles or catalog,
+and a public link into one is reported like a missing target, as in CI.
+`node_modules`, `__pycache__`, `*.pyc` and `.DS_Store` inside a skill are
+ignored. `--strict` also fails on warnings; default exit codes are 0 for no blocking errors, 1 for
 findings with errors, and 2 for invalid invocation or an unreadable root.
 
 `--installed` explicitly opts into known local provider roots and installer
@@ -72,7 +77,8 @@ python3 -B setup/build_catalog.py --apply
 
 The default checks freshness and never writes. The generated catalog contains
 public source metadata, profiles and scenario links, with no local paths,
-credentials, private manifests, client-version claims or activation guarantees.
+credentials, private manifests, gitignored skills, client-version claims or
+activation guarantees.
 
 | Provider / local surface | `--provider` | Native destination | Official reference |
 |---|---|---|---|
@@ -107,14 +113,16 @@ python3 setup/install.py --provider codex --manifest install-manifests/frontend.
 python3 setup/install.py --provider codex --manifest install-manifests/frontend.txt --apply
 ```
 
-Updates compare complete source trees with managed installed snapshots. No-op
-reruns produce no new transaction. A changed copy is backed up before replacing
+Updates compare complete source trees with managed installed snapshots, ignoring
+`__pycache__`, `*.pyc`, `.DS_Store` and `node_modules`, which are never copied.
+No-op reruns produce no new transaction. A managed copy deleted by hand is
+installed again. A changed copy is backed up before replacing
 it. State, backups and transaction journals are in
 `~/.local/state/caiolombello-skills/`; do not remove this directory until you no
 longer need rollback. Source-checkout symlinks update with the checkout, outside
 the copy installer's transaction history.
 
-Use the transaction ID printed by an applied install:
+Use the transaction ID that `--apply` prints before its first write:
 
 ```sh
 python3 setup/install.py --rollback TRANSACTION_ID
@@ -124,7 +132,11 @@ python3 setup/install.py --rollback TRANSACTION_ID --apply
 Preview precedes restoration. Rollback verifies current content and backups,
 refuses to overwrite edits, and restores only that transaction's destinations.
 Undo later transactions first. Empty provider directories and backup history
-remain. If a process was killed, inspect journals with `status: prepared` and
+remain. Rollback restores from backups, so it also works from another clone or
+after moving the checkout. Ctrl-C during `--apply` prints the recovery command.
+An ownership record whose provider root later became an alias is kept and
+reported as a warning; it does not block other skills or providers.
+If a process was killed, inspect journals with `status: prepared` and
 use that journal's filename ID for recovery; restore only destinations still
 matching the recorded before/after snapshot, or absent during a recorded
 publishing phase with an intact verified backup. Recovery reconciles ownership
