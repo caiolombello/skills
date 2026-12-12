@@ -40,30 +40,16 @@ DETECT ──→ FETCH ──→ IMPLEMENT ──→ CITE
 
 ### Step 1: Detect stack and versions
 
-Read the dependency manifest. Specific versions, not "latest".
-
-| File | Typical stacks |
-|------|---------------|
-| `package.json` + lockfile | Node, React, Vue, Angular, Svelte, Next.js, TypeScript |
-| `pyproject.toml` / `requirements.txt` / `uv.lock` / `poetry.lock` | Python, Django, Flask, FastAPI |
-| `go.mod` | Go |
-| `Cargo.toml` + `Cargo.lock` | Rust |
-| `Gemfile` + `Gemfile.lock` | Ruby, Rails |
-| `composer.json` + `composer.lock` | PHP, Symfony, Laravel |
-| `pom.xml` / `build.gradle` | Java, Spring, Kotlin |
-| `*.csproj` / `packages.lock.json` | C#, .NET |
-| `Podfile.lock` / `Package.resolved` | iOS, Swift |
-| `terraform.lock.hcl` + `versions.tf` | Terraform providers |
+Read the dependency manifest **and its lockfile** for the exact resolved versions, not "latest" (manifest files per ecosystem: see [`investigate-before-editing`](../investigate-before-editing/SKILL.md#2-learn-the-repo-shape)). For Terraform, read `.terraform.lock.hcl` and the `required_providers` constraints.
 
 State what you found:
 
 ```
 STACK DETECTED:
-- React 19.1.0 (package.json + lockfile)
-- Next.js 15.2.0 (App Router)
-- Tailwind CSS 4.0.3
-- TypeScript 5.6 (strict)
-Fetching docs for: App Router server actions + React 19 form state.
+- <framework> <version from lockfile> (<manifest + lockfile>)
+- <library> <version> (<notes, e.g. router mode>)
+- <language> <version> (<strictness>)
+Fetching docs for: <the specific feature and version>.
 ```
 
 If the version is missing or ambiguous, **ask** — do not guess. The version determines which patterns are correct.
@@ -78,7 +64,7 @@ Fetch the **specific page** for the feature. Not the homepage, not the whole doc
 
 | Priority | Source | Examples |
 |----------|--------|----------|
-| 1 | Official API reference / docs for the pinned version | `react.dev/reference`, `docs.djangoproject.com/en/5.1`, `nextjs.org/docs/app` |
+| 1 | Official API reference / docs for the pinned version | `react.dev/reference`, `docs.djangoproject.com/en/<version>`, `nextjs.org/docs/app` |
 | 2 | Official migration guide for that version | "Upgrading to v5", release blog post |
 | 3 | Official changelog / release notes | `CHANGELOG.md` in the upstream repo |
 | 4 | Web-standards references | MDN, `web.dev`, `html.spec.whatwg.org` |
@@ -88,7 +74,7 @@ Fetch the **specific page** for the feature. Not the homepage, not the whole doc
 
 - Stack Overflow answers.
 - Blog posts and tutorials (even popular ones).
-- AI-generated summaries or wrapped docs.
+- AI-generated summaries or wrapped docs. A docs index (such as Context7) may help locate the page, but cite the official URL and the version found, not the wrapper.
 - Your own training data — the whole point is to verify it.
 - READMEs of **example** projects on GitHub.
 
@@ -97,12 +83,12 @@ Fetch the **specific page** for the feature. Not the homepage, not the whole doc
 | Bad | Good |
 |-----|------|
 | Fetch the React homepage | Fetch `react.dev/reference/react/useActionState` |
-| Search "django auth best practices" | Fetch `docs.djangoproject.com/en/5.1/topics/auth/` |
-| Read the Kubernetes docs | Fetch `kubernetes.io/docs/concepts/workloads/controllers/deployment/` for v1.29 |
+| Search "django auth best practices" | Fetch `docs.djangoproject.com/en/<version>/topics/auth/` |
+| Read the Kubernetes docs | Fetch `kubernetes.io/docs/concepts/workloads/controllers/deployment/` for the pinned release |
 
 **Version-matching the docs URL:**
 
-Most official doc sites version their URLs — use the version that matches the lockfile. `docs.djangoproject.com/en/5.1/` not `/en/dev/`. `kubernetes.io/docs/concepts/…` implicitly "latest" — switch to the correct release if an older one is pinned.
+Most official doc sites version their URLs — use the version that matches the lockfile. `docs.djangoproject.com/en/<version>/` not `/en/dev/`. `kubernetes.io/docs/concepts/…` implicitly "latest" — switch to the correct release if an older one is pinned.
 
 If the doc site does not version, fetch release notes for the pinned version to confirm the API has not changed since.
 
@@ -148,7 +134,7 @@ Format:
 
 ```
 Pattern: Server Action with form state
-Source:  https://react.dev/reference/react/useActionState (React 19.1)
+Source:  https://react.dev/reference/react/useActionState (React <version>)
 
 <code goes here>
 ```
@@ -157,7 +143,7 @@ For IaC / infra code, cite the provider doc for the exact provider version:
 
 ```
 Resource: aws_s3_bucket_server_side_encryption_configuration
-Source:   registry.terraform.io/providers/hashicorp/aws/5.83.0/docs/resources/s3_bucket_server_side_encryption_configuration
+Source:   registry.terraform.io/providers/hashicorp/aws/<pinned-version>/docs/resources/s3_bucket_server_side_encryption_configuration
 ```
 
 If you had to combine multiple sources, list each one.
@@ -166,7 +152,7 @@ If you had to combine multiple sources, list each one.
 
 Many agents ship with tools that make this fast:
 
-- **Context7** — autofetches library docs for the version referenced by the lockfile. If installed, prefer it over manual fetching.
+- **Context7** (or a similar docs index) — can locate the right page quickly. Treat it as a finder: open or cite the official page and the version actually found, per the source hierarchy above.
 - **WebFetch** / built-in doc fetchers — work fine if the URL is specific.
 - **GitHub source** — for small libraries without dedicated doc sites, fetching the source file at the exact tag works.
 
@@ -178,7 +164,7 @@ Occasionally the docs describe an API that does not behave as documented in the 
 
 1. Write a minimal repro that exercises the documented pattern.
 2. Run it against the pinned version.
-3. If the docs are wrong, prefer what the runtime does; note the discrepancy in the commit message.
+3. If the docs are wrong, prefer what the runtime does; note the discrepancy in your response (and in the commit message when a commit is authorized).
 
 This is rare. When it happens, file an issue upstream so the docs get fixed.
 
@@ -198,7 +184,7 @@ This is rare. When it happens, file an issue upstream so the docs get fixed.
 
 - `investigate-before-editing` — read the project's existing code first; docs tell you what the library supports, the repo tells you which subset the project uses.
 - `llm-coding-discipline` — "verify don't assume", "surface assumptions". Docs-verified coding is the concrete form of "verify".
-- `code-review` — reviewers can check citations. PR descriptions should link the doc for version-sensitive decisions.
+- `code-review` — reviewers can check citations. When a PR is authorized, its description should link the doc for version-sensitive decisions.
 - `diagnose` — if doc-pattern disagrees with runtime, drop into diagnosis.
 - `terraform-iac-expert` — same discipline for provider docs: pin provider version, fetch the provider registry page for the resource.
 
@@ -211,6 +197,6 @@ Before using a framework-specific pattern:
 - [ ] The doc URL version matches the project version (or is verified unchanged via changelog).
 - [ ] I noted any deprecation warnings or "prefer X since vY" hints.
 - [ ] The code uses the API signature shown in the docs, not from memory.
-- [ ] Citations are inline in the PR description or commit body with clickable URLs.
+- [ ] Citations with clickable URLs are in the response (and in the PR description or commit body when those are authorized).
 - [ ] If docs conflict with existing project code, I surfaced the conflict to the user rather than silently picking.
 - [ ] If a pattern is unverifiable from docs, I flagged it as unverified rather than guessing.

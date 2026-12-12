@@ -14,7 +14,7 @@ This skill covers interface design at three granularities: **network APIs** (RES
 1. **Design for the consumer**, not the implementer. What does the caller need? What would surprise them?
 2. **Make the happy path obvious.** A consumer should discover correct usage by reading the types / docs, not by experimentation.
 3. **Reject invalid states.** If an argument combination cannot be valid, make it unrepresentable (separate types, enum, discriminated union) rather than "validated at runtime".
-4. **Be strict in what you accept, liberal in what you return** — the *reverse* of Postel's Law. Servers should reject malformed input; clients should not depend on extra fields. Postel's original law led to decades of ambiguous protocols; current guidance is the opposite for safety.
+4. **Be strict in what you accept; be conservative and stable in what you return.** Servers reject malformed input rather than guessing (a deliberate departure from Postel's "liberal in what you accept", which led to ambiguous protocols). Clients must tolerate unknown fields in responses, so additive output changes stay safe.
 5. **Explicit over magical.** A consumer reading the signature should know what the function does. No hidden global state. No `null` with 5 meanings.
 6. **Small surface area.** The fewer endpoints / methods / options, the less to maintain and the less to break. Add deliberately, remove carefully.
 7. **Versioning is a contract with the future.** Plan for v2 before you ship v1.
@@ -39,135 +39,13 @@ Write the answers next to the design. They become the skeleton of the interface 
 - **Avoid implementation leakage.** `/db/query` exposes your backend; `/reports/run` does not.
 - **Match the project's glossary.** See [`project-rules-file`](../project-rules-file). If the rules file calls it a "tenant", do not name the endpoint `/account`.
 
-## REST APIs
+## Protocol-specific rules
 
-### Resource modeling
+Read only the reference that matches the interface you are designing; the rest of this skill is protocol-neutral.
 
-- **Nouns, plural, hierarchical.** `GET /workspaces/{id}/projects/{pid}/tasks`.
-- **Verb via method, not URL.** `DELETE /tasks/{id}`, not `POST /tasks/delete`.
-- **Sub-resources for containment, not relationships.** Use `GET /tasks?project_id=X` rather than `GET /projects/{id}/tasks` if the same task can belong to multiple projects.
-- **Actions that do not map to CRUD** — use a sub-resource: `POST /deployments/{id}/rollback`. Clearly named; not a GET with side effects.
-
-### HTTP status codes — the minimum set
-
-| Code | When |
-|------|------|
-| 200 | Success with body |
-| 201 | Created; body contains the new resource; `Location:` header |
-| 202 | Accepted; async work queued |
-| 204 | Success, no body |
-| 301 / 308 | Permanent redirect (308 preserves method) |
-| 302 / 307 | Temporary redirect |
-| 400 | Client error, malformed input |
-| 401 | Missing / invalid authentication |
-| 403 | Authenticated but not authorized |
-| 404 | Resource does not exist (or you do not want to reveal it) |
-| 409 | Conflict — concurrent update, unique violation |
-| 410 | Gone — resource permanently removed |
-| 412 | Precondition failed — `If-Match` etag mismatch |
-| 422 | Validation error (more specific than 400) |
-| 429 | Rate limited |
-| 500 | Server error, unexpected |
-| 502 / 503 / 504 | Upstream / unavailable / gateway timeout |
-
-Prefer 422 over 400 for validation errors — more specific, clearer. Always include a machine-readable error body (see below).
-
-### Error body shape — follow a standard
-
-Use [RFC 9457 Problem Details](https://datatracker.ietf.org/doc/html/rfc9457) for JSON APIs. It is a stable standard and framework-supported.
-
-```json
-{
-  "type": "https://example.com/errors/validation",
-  "title": "Validation failed",
-  "status": 422,
-  "detail": "The 'email' field is required.",
-  "instance": "/users",
-  "errors": [
-    { "field": "email", "rule": "required" },
-    { "field": "age", "rule": "min", "min": 18 }
-  ]
-}
-```
-
-- `type` is a stable URI the consumer can switch on. Treat as part of the contract.
-- `errors` is a list so the client can surface multiple problems at once.
-- Never leak stack traces or internal details in `detail`.
-
-### Pagination
-
-Always paginate list endpoints. Never return unbounded arrays.
-
-| Style | Good for | Watch out for |
-|-------|----------|---------------|
-| Cursor-based | High-volume, append-heavy data (timelines, logs) | Can't random-access pages |
-| Offset/limit | Static tables, admin UIs | Skipping / duplicates on concurrent writes |
-| Keyset | Sorted stable data | Tight coupling to sort key |
-
-Cursor shape:
-
-```json
-{
-  "data": [...],
-  "next": "eyJjcmVhdGVkX2F0IjoiMjAyNS0wNS0wMSIsImlkIjoxNDJ9",
-  "prev": null
-}
-```
-
-`next` is opaque to the client — base64 an internal shape. Never expose "page 3" arithmetic as part of the contract; you lose flexibility to change the sort.
-
-### Idempotency
-
-Mutations that can be retried must be idempotent, or clearly unsafe.
-
-- **GET, HEAD, OPTIONS** — safe and idempotent by definition.
-- **PUT, DELETE** — idempotent.
-- **POST** — not idempotent by default. If retries are expected (payments, create-resource), accept an `Idempotency-Key: <uuid>` header and de-duplicate server-side. Document the replay window.
-
-### Filtering, sorting, fields
-
-- Query params: `?status=active&sort=-created_at&fields=id,name`.
-- Document exactly which fields are filterable / sortable. Do not let users sort by arbitrary columns — that is a query-plan hazard.
-- Avoid overly flexible filter DSLs unless that is actually required. GraphQL or a dedicated search endpoint is better.
-
-### Authentication + authorization
-
-- **Auth in headers.** `Authorization: Bearer <token>`. Not query string, not body.
-- **One scheme per API.** Do not mix API keys and OAuth bearers in the same surface.
-- **Authz per endpoint.** See [`security-hardening`](../security-hardening) A01 — "logged in" ≠ "allowed".
-- **Rate limits** — return `429` with `Retry-After` and `RateLimit-*` headers.
-
-## GraphQL
-
-- **One schema, one source of truth.** No "internal" vs "external" schema drift.
-- **Nullability is a contract.** Non-null fields force consumers to handle them. Do not flip a field from non-null to nullable as a "safe" change; it breaks clients.
-- **Pagination via Relay Cursor Connections.** Standard, cross-tool.
-- **Mutations return the modified object**, including fields the client might need to re-render. `input:` types are mutable; output types are the contract.
-- **Persisted queries in production.** Client queries are registered; server rejects unknown ones. Cuts attack surface + allows query-plan optimization.
-
-## gRPC / Protobuf
-
-- **Field numbers are forever.** Never re-use. When you remove a field, keep the number reserved: `reserved 5, 6;`.
-- **Default values have no wire representation.** Do not design semantics on "did the client send 0 vs omit it". Use wrappers (`google.protobuf.Int32Value`) or `optional` in proto3.
-- **Oneof for mutually-exclusive states.** `oneof result { Success ok = 1; Error err = 2; }` beats "one of these fields will be set".
-- **Service method names are imperative, not CRUD-y.** `CreateInvoice`, not `Create`.
-- **Server streaming for long polls; bidirectional streaming for true conversations.** Do not overuse streaming for request/response — harder to load-balance.
-
-## Webhooks
-
-- **Signed payloads.** HMAC-SHA256 over the body with a shared secret; signature in a header. Consumers verify before trusting.
-- **Idempotency keys** in the payload; retries are expected.
-- **Timestamps** in the signature base to prevent replay attacks.
-- **Retry policy** documented — consumers need to know to make the endpoint idempotent.
-- **Event type in the envelope**, not the URL. Lets consumers dispatch by type.
-
-## Event bus / messaging
-
-- **Schemas are contracts.** Use Avro / Protobuf / JSON Schema with a schema registry.
-- **Forward and backward compatibility.** Old consumers must tolerate new fields; new consumers must tolerate old events.
-- **Event naming**: past tense, noun-verbed. `UserActivated`, `InvoicePaid`. Present tense is a command.
-- **Idempotency key** in the envelope so consumers de-dup.
-- **No personal or sensitive data in plaintext** unless the bus is explicitly encrypted. See [`security-hardening`](../security-hardening).
+- REST/HTTP (resources, status codes, RFC 9457 errors, pagination, idempotency, auth): [`references/rest.md`](references/rest.md)
+- GraphQL or gRPC/Protobuf (nullability, persisted queries, field numbers, oneof): [`references/graphql-grpc.md`](references/graphql-grpc.md)
+- Webhooks or event bus (signing, replay, schemas, event naming): [`references/webhooks-events.md`](references/webhooks-events.md)
 
 ## Language-level interfaces (modules, SDKs)
 
@@ -249,8 +127,8 @@ URL versioning is the default for public APIs — simplest operationally, even i
 | Remove a field | **No** | Break |
 | Rename a field | **No** | Add new, deprecate old |
 | Narrow a type (string → enum) | **No** | Break |
-| Widen a type (enum → string) | **Request/input:** usually additive because the server accepts at least the old values. **Response/output:** potentially breaking for clients that deserialize into a closed enum; assess generated clients and tolerant-reader behavior. |
-| Make a required field optional | Yes, for input; **No** for output |
+| Widen a type (enum → string) | Input: yes. Output: **No** (maybe) | Input is usually additive because the server accepts at least the old values. Output can break clients that deserialize into a closed enum; assess generated clients and tolerant-reader behavior |
+| Make a required field optional | Input: yes. Output: **No** | Output consumers may rely on the field being present |
 | Change an enum value | **No** | Break; add new value, deprecate old |
 | Remove an endpoint | **No** | Break (deprecate + sunset instead) |
 | Change error codes | **No** | Break |

@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: Refine a rough product or engineering idea before planning or coding. Use WHENEVER (1) the user starts with a vague feature request, product idea, architecture change, or "what if we..." prompt; (2) requirements are underspecified and need Socratic clarification; (3) multiple approaches exist and tradeoffs matter; (4) the next step would otherwise be writing a spec from guesses; (5) the user asks to brainstorm, ideate, shape, explore, or talk through an idea. Produces a concise validated direction, not code.
+description: Use when a request is a rough idea or underspecified, several approaches could work, and a spec or code would otherwise rest on guesses. Not when an approved spec exists, for small fixes, or when requirements are clear and only need decomposition (spec-first-planning).
 ---
 
 <!-- Inspired by obra/superpowers brainstorming (MIT). See ../CREDITS.md -->
@@ -22,6 +22,7 @@ Turn a rough idea into a clear direction before writing a spec, plan, or code. T
 - The user has already provided an approved spec and is asking for execution.
 - The task is a small, mechanical fix.
 - A production incident is active — stabilize first with `incident-response`.
+- Requirements are already clear and only need decomposition into tasks: use `spec-first-planning`.
 - The user explicitly says not to ask questions and the risk is low.
 
 ## The loop
@@ -110,32 +111,6 @@ When the direction is approved, hand off to the right next skill:
 | Premature implementation | Converts uncertainty into code debt | Validate direction first |
 | Over-polished design | Wastes time before alignment | Keep brainstorming lightweight |
 | Silent assumptions | Produces a fake spec | List assumptions explicitly |
-
-## Output template
-
-```markdown
-## Goal I heard
-<1-3 bullets>
-
-## Clarifying questions
-1. <question>
-2. <question>
-3. <question>
-
-## Options
-### Option A: <name>
-...
-
-## Recommendation
-<short recommendation + why>
-
-## Assumptions to validate
-- <assumption>
-- <assumption>
-
-## Suggested next step
-<spec / ADR / prototype / implementation plan>
-```
 
 ## Verification checklist
 

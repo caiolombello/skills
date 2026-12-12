@@ -1,6 +1,6 @@
 ---
 name: executing-plans
-description: "Use when executing an approved plan. Verify scoped increments, diagnose routine obstacles, and stop at the authorized endpoint without expanding scope."
+description: "Use when executing an approved plan or task breakdown: verify scoped increments, diagnose routine obstacles, and stop at the authorized endpoint. Not for planning (spec-first-planning) or slicing work that has no plan (incremental-implementation)."
 ---
 
 <!-- Inspired by obra/superpowers executing-plans (MIT). See ../CREDITS.md -->
@@ -9,7 +9,7 @@ description: "Use when executing an approved plan. Verify scoped increments, dia
 
 Execute an approved plan without drifting. A plan is a contract: it captures scope, order, acceptance criteria, and verification. Your job during execution is to complete the next small slice, prove it works, report status, and only then continue.
 
-Pair with `incremental-implementation`, `test-driven-development`, and `git-hygiene`.
+When an approved plan exists, this skill owns the loop and the reporting; [`incremental-implementation`](../incremental-implementation) only supplies slicing guidance. Pair with `test-driven-development` and `git-hygiene`.
 
 ## When to use
 
@@ -21,6 +21,7 @@ Pair with `incremental-implementation`, `test-driven-development`, and `git-hygi
 ## When not to use
 
 - No plan exists and requirements are vague — use `spec-first-planning` first.
+- No approved plan, and you are just building a feature in small slices — use `incremental-implementation`.
 - The task is a single small edit.
 - A live incident is active.
 - The plan is obviously stale or conflicts with the codebase — stop and surface the conflict.
@@ -70,11 +71,9 @@ For each task or batch:
 
 1. **Restate scope** — what will change and what will not.
 2. **Investigate** — read relevant files and nearest examples.
-3. **Red** — write or identify the failing test first when behavior changes.
-4. **Green** — implement the minimum code.
-5. **Refactor** — simplify only within the touched scope.
-6. **Verify** — run applicable plan commands; diagnose environment failures and record unavailable checks. Use a useful bounded substitute where appropriate without pretending it replaces a required gate.
-7. **Report** — status, evidence, files changed, next task.
+3. **Implement** — follow red-green-refactor per [`test-driven-development`](../test-driven-development) when behavior changes; simplify only within the touched scope.
+4. **Verify** — run applicable plan commands; diagnose environment failures and record unavailable checks. Use a useful bounded substitute where appropriate without pretending it replaces a required gate.
+5. **Report** — status, evidence, files changed, next task.
 
 Do not start the next task while the current task is red.
 
@@ -120,7 +119,7 @@ Verified:
 Remaining:
 - Task N+1: <title>
 
-Proceeding unless you redirect.
+Proceeding unless you redirect (if the plan lists a human checkpoint here, pause for it instead).
 ```
 
 If commits are part of the workflow, commit only when authorized. Follow `git-hygiene` and preserve authorization already established. Implemented, verified, committed, published, monitored, merged, and deployed are separate states; stop at the requested endpoint without automatically taking the next one.
@@ -143,7 +142,7 @@ When all tasks are done, switch to `verification-before-completion` and `finishi
 
 - [ ] The plan source and next task are identified.
 - [ ] The current task's scope is restated before editing.
-- [ ] Behavior changes follow red-green-refactor.
+- [ ] Behavior changes follow red-green-refactor (see `test-driven-development`).
 - [ ] Verification commands are run per task or batch.
 - [ ] Plan conflicts are surfaced, not silently resolved.
 - [ ] Progress is reported with evidence.
