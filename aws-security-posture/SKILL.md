@@ -1,9 +1,9 @@
 ---
 name: aws-security-posture
-description: Triage and govern AWS Security Hub CSPM findings and compliance controls. Use for FSBP, CIS, PCI DSS, NIST mappings, evidence, exceptions, risk acceptance, remediation plans, and post-remediation validation; not active compromises.
+description: Triage and govern AWS Security Hub and Security Hub CSPM findings and compliance controls, and run the security-service estate (GuardDuty, Inspector, Macie, Access Analyzer, Detective, Security Lake) for org rollout, coverage gaps, and cost. Use for FSBP, CIS, PCI DSS, NIST mappings, exceptions, risk acceptance, remediation, and revalidation; not active compromises.
 ---
 
-<!-- Inspired by aws/agent-toolkit-for-aws audit/remediation workflows (Apache-2.0) and AWS Security Hub CSPM guidance. See ../CREDITS.md -->
+<!-- Inspired by aws/agent-toolkit-for-aws audit/remediation workflows (Apache-2.0), aws/aws-security-services-best-practices (MIT-0), and AWS Security Hub guidance. See ../CREDITS.md -->
 
 # AWS Security Posture
 
@@ -16,6 +16,10 @@ certificate or the authoritative record of business risk.
 Use this skill for:
 
 - Security Hub CSPM organization, standards, controls, and findings.
+- The unified AWS Security Hub: exposure findings, attack paths, traits, and
+  plan/cost decisions.
+- Organization rollout, coverage, and cost of GuardDuty, Inspector, Macie,
+  IAM Access Analyzer, Detective, and Security Lake.
 - AWS Foundational Security Best Practices (FSBP).
 - Relevant CIS, PCI DSS, NIST, and other supported standard mappings.
 - AWS Config coverage that affects control evaluation.
@@ -30,7 +34,9 @@ Do not use it as the primary workflow for:
 - Preventive architecture design — use
   [`aws-security-architecture`](../aws-security-architecture).
 - Application vulnerabilities — use [`security-hardening`](../security-hardening)
-  or a dedicated code-security scan.
+  or a dedicated code-security scan. Continuum code-vulnerability and
+  penetration-test findings are application evidence; they do not close CSPM
+  controls.
 
 ## Non-negotiables
 
@@ -78,18 +84,20 @@ aws --profile <profile> --region <region> securityhub describe-standards
 aws --profile <profile> --region <region> securityhub get-enabled-standards
 ```
 
-Confirm AWS Config records every resource type required by the selected
-controls. Missing recording, unsupported Regions, newly enabled controls, and
-evaluation delay can produce a control status of `No data` or finding states
-such as `WARNING` and `NOT_AVAILABLE`; none is interchangeable with pass or
-fail.
+Confirm AWS Config coverage for the selected controls. When both Security Hub
+and Security Hub CSPM are enabled, CSPM manages its own service-linked
+recorder; in standalone CSPM you own the recorder and must record every
+resource type the controls need. Missing recording, unsupported Regions, newly
+enabled controls, and evaluation delay can produce a control status of `No
+data` or finding states such as `WARNING` and `NOT_AVAILABLE`; none is
+interchangeable with pass or fail.
 
 ### 3. Retrieve the exact finding and control
 
 Capture:
 
 - Finding ID, product ARN, generator/control ID, standard, account, Region, and
-  resource ARN.
+  resource ARN. CSPM findings use ASFF; the unified Security Hub uses OCSF.
 - `RecordState`, `Workflow.Status`, `Compliance.Status`, severity, first/last
   observed timestamps, and update history.
 - Current control definition, parameters, evaluation method, Region
@@ -113,7 +121,11 @@ Determine whether the finding is:
 
 Read
 [references/security-hub-governance.md](references/security-hub-governance.md)
-for status semantics and disposition rules.
+for status semantics and disposition rules, and
+[references/security-services-operations.md](references/security-services-operations.md)
+when the question is enablement, coverage gaps, or cost of the security
+services themselves. A clean result from a service that is not enabled for the
+account, Region, or resource type is not evidence.
 
 ### 5. Prioritize contextual risk
 
@@ -178,7 +190,8 @@ finding disappear.
 ### 9. Revalidate and close correctly
 
 - Verify the service configuration directly.
-- Account for the control's evaluation schedule.
+- Account for the control's evaluation schedule: periodic controls can take
+  12-24 hours and there is no on-demand re-check.
 - Confirm the finding updates to the expected compliance state.
 - Change workflow status only after the investigation/remediation state is
   truthful.
@@ -207,6 +220,8 @@ Lead with:
 - [`awscli-workflows`](../awscli-workflows) — verify AWS identity and collect evidence through read-only commands.
 - [`terraform-iac-expert`](../terraform-iac-expert) — implements approved IaC
   remediation.
+- [`security-hardening`](../security-hardening) — owns application-layer fixes
+  from code scanners and penetration tests.
 - [`incident-response`](../incident-response) — provides incident command and
   communications when a posture finding becomes a live incident.
 
@@ -215,6 +230,7 @@ Lead with:
 - [ ] Account, Region, aggregation, standard, control, finding, and resource are exact.
 - [ ] Current control definition and resource state were inspected.
 - [ ] AWS Config coverage and evaluation timing were considered.
+- [ ] Service coverage (accounts, Regions, plans, scan types) was verified before trusting a clean result.
 - [ ] Contextual risk is distinct from vendor severity.
 - [ ] Disposition has evidence, owner, and approval/expiry where required.
 - [ ] No status update is being used to hide an unresolved issue.
