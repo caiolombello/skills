@@ -115,8 +115,7 @@ Inspect existing brand and product patterns first. For a new direction, use [the
 
 Reject default AI aesthetics when the brief does not justify them:
 
-- Purple/blue glow, gradient mesh, glass cards, floating orbs, and decorative grid backgrounds.
-- Oversized generic hero copy, pill overload, repeated equal cards, and identical icon-feature rows.
+- The generic tells listed in [frontend-design's generic-AI tells](../frontend-design/references/generic-ai-tells.md) (glow gradients, glass cards, equal-card rows, pill overload), plus decorative grid backgrounds.
 - Chat bubbles around content that is actually a document, table, workflow, or artifact.
 - Sparkle icons as the only signal of AI capability.
 - Fake terminal output, fabricated dashboards, invented testimonials, or decorative citations.

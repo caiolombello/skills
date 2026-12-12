@@ -12,7 +12,7 @@ description: >
 
 # ax — structured web fetch for agents
 
-Local CLI (`ax` v0.1.7+): fetch, discover, extract. Prefer it over
+Local CLI (`ax`): fetch, discover, extract. Prefer it over
 `curl` + one-off HTML regex when you need **structure**, not just prose.
 
 ## Precedence in this environment
@@ -64,9 +64,10 @@ is the completeness check — do not re-probe. Answer with the data.
 ## Install / version
 
 ```sh
-# Pin a release (example v0.1.7); installer verifies SHA-256 from checksums.txt
-AX_VERSION=v0.1.7 curl -fsSL https://ax.yusuke.run/install | sh
-ax --version   # expect 0.1.7+
+# Pin the release you reviewed (<tag> from the upstream releases page).
+# Read the installer and the upstream release notes before piping it to sh.
+AX_VERSION=<tag> curl -fsSL https://ax.yusuke.run/install | sh
+ax --version   # confirm it matches the pinned release
 ```
 
 Upstream: https://github.com/yusukebe/ax · https://ax.yusuke.run/

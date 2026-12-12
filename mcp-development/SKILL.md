@@ -1,6 +1,6 @@
 ---
 name: mcp-development
-description: Use when designing, implementing, testing, evaluating, or reviewing an MCP client, server, tool, resource, prompt, transport, authorization flow, or package. Enforce the current stable MCP specification, least privilege, explicit approval, sandboxing, and adversarial security tests.
+description: Use when designing, implementing, testing, evaluating, or reviewing an MCP client, server, tool, resource, prompt, transport, authorization flow, or package. Enforce the MCP specification revision resolved live (record it), least privilege, explicit approval, sandboxing, and adversarial security tests.
 ---
 
 # Secure MCP Development
@@ -74,7 +74,8 @@ Read repository rules, lockfiles, runtime constraints, existing transports,
 auth middleware, tests, and deployment manifests. Record:
 
 - target host/client/server and data flow;
-- current stable MCP protocol revision;
+- current stable MCP protocol revision, resolved live and recorded (the
+  lifecycle differs between revisions);
 - official SDK, stable release line, and pinned project version;
 - supported transports and negotiated capabilities;
 - existing identity, authorization, approval, and secret mechanisms.
@@ -159,8 +160,11 @@ For Streamable HTTP:
   rebinding, private/reserved addresses, and cloud metadata endpoints;
 - never place tokens in query strings and never use session IDs as credentials.
 
-Respect lifecycle ordering, protocol-version negotiation, and capability
-negotiation. Disconnect on unsupported versions or required capabilities.
+Follow the lifecycle and protocol-version negotiation of the target revision
+(see "Revision branch" in `references/implementation-and-testing.md`):
+handshake-based revisions (2025-11-25 and earlier) use `initialize`; the
+2026-07-28 revision declares the version on every request. Fail closed on
+unsupported versions or required capabilities.
 
 ### 6. Enforce the execution boundary
 
@@ -193,12 +197,14 @@ explicit policy.
 ### 8. Implement and test a thin slice
 
 Start with one low-risk read capability and its client call. Prove
-initialization, negotiation, schema validation, authorization denial, success,
+version/capability negotiation as defined by the target revision (the
+`initialize` handshake for handshake-based revisions; per-request version
+handling for 2026-07-28), schema validation, authorization denial, success,
 timeouts, and clean shutdown before adding mutations or dynamic discovery.
 
 Add tests while implementing. The minimum suite includes:
 
-- contract and protocol lifecycle tests;
+- contract and protocol lifecycle tests for the target revision;
 - per-tool positive and negative authorization tests;
 - malformed, unknown, oversized, deeply nested, and concurrent requests;
 - command/path/query injection, SSRF, token audience/passthrough, session

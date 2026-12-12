@@ -34,7 +34,7 @@ Make interfaces people understand at a glance, can operate with any input, and r
 
 Default to **Build** when the user asked for an interface; do not stop at a document. Inside an existing product, inherit its design system: the job is to fit it and raise the bar, not to reinvent it.
 
-**Restyle or polish requests** change presentation, not substance: keep the content, information architecture, routes, behavior, and real proof (logos, quotes, metrics) unless the user asks to change them. The generic-AI table applies to new visual decisions, not to an established brand's own assets.
+**Restyle or polish requests** change presentation, not substance: keep the content, information architecture, routes, behavior, and real proof (logos, quotes, metrics) unless the user asks to change them. The generic-AI tells apply to new visual decisions, not to an established brand's own assets.
 
 ## Definition of done
 
@@ -46,7 +46,7 @@ Check these on the rendered UI at a narrow (~390px) and a wide (≥1280px) viewp
 4. **States designed.** Controls have hover, focus-visible, and active states, plus disabled and loading where they apply. Data views have loading, empty, and error states (plus partial, stale, and permission where relevant).
 5. **Accessible baseline.** Landmarks and heading order, names and labels, text contrast ≥ 4.5:1 (large text and UI parts ≥ 3:1), visible focus, targets ≥ 24px (≥ 44px when touch is primary), zoom not blocked, reduced motion honored.
 6. **Real content.** Domain-specific copy and plausible data. No lorem ipsum, "Feature 1", invented logos, testimonials, or metrics, and no filler that narrates the interface ("This dashboard shows your data"). Helper text, empty states, and error messages are content, not filler.
-7. **Not generic.** No unjustified tell from the [generic-AI table](#generic-ai-tells); the direction is visible and fits the audience.
+7. **Not generic.** No unjustified tell from the [generic-AI tells](references/generic-ai-tells.md); the direction is visible and fits the audience.
 8. **Critique passes.** [Rubric](references/critique-rubric.md): no dimension below 2, average ≥ 2.5 of 3.
 
 When you cannot render, say "visually unverified", list what remains unchecked, and still meet everything checkable in code.
@@ -109,22 +109,7 @@ Use the project's tokens. When none exist, start from [assets/design-tokens.css]
 
 Deviate when the brief or the existing system says so, and note why. Full rules and snippets: [references/craft-baseline.md](references/craft-baseline.md).
 
-| Area | Default |
-|---|---|
-| Type families | ≤ 2 plus optional mono. Product UI: the system's UI sans is fine. Brand surfaces: a pairing with character, loaded properly (only used weights, `font-display: swap`). |
-| Type scale | Product UI 12/14/16/20/24/30px; marketing 14/16/18/24/30/36/48px plus a fluid display size (40–72px) for heroes only; ~6 sizes per view. Body 16px (dense data UI 14px); 12px only for captions and metadata. |
-| Weight and case | 400 body, 500 labels, 600 headings; 700+ for display only. Sentence case in UI. |
-| Line height | Body 1.5–1.65; UI labels 1.25–1.4; headings 1.1–1.25, tighter as size grows. |
-| Letter spacing | 0 by default; display ≥ 40px may use −0.01 to −0.02em; all-caps labels +0.04 to +0.08em. |
-| Measure and numbers | Running text 45–75ch (`max-width: 65ch`). `tabular-nums` and right alignment for numeric columns, prices, and metrics. |
-| Spacing | 4px base: 4, 8, 12, 16, 24, 32, 48, 64, 96. Space between groups ≥ 2× space within a group. |
-| Controls | Height 36–40px (dense 32, touch 44–48); horizontal padding 12–16px; icons 16–20px with a 6–8px gap. |
-| Color | Tinted neutral ramp + one accent + success/warning/danger/info. The accent covers roughly ≤ 10% of the surface and is never the only signal of state. |
-| Shape and depth | One radius scale (e.g. 4/6/8 or 8/12/16); nested radius = outer − padding. Hairline borders first; ≤ 3 elevation levels; dark mode elevates with lighter surfaces. |
-| Motion | Feedback 100–150ms, small enter 150–250ms, large 250–350ms, exits faster; ease-out to enter; animate transform and opacity; provide a reduced-motion path. |
-| Layout | Mobile-first; marketing and content pages max ≈ 1200–1280px; app shells use the full width with max widths on forms and reading content; reading column ≈ 65ch; content pressure sets breakpoints. |
-| Icons and imagery | One icon set (the project's, else Lucide) at one stroke width; icon-only buttons get `aria-label` and a tooltip. Match imagery to assets that actually exist; use [references/imagery.md](references/imagery.md) for selection, provenance, credits, and missing-asset alternatives. |
-| Copy | Product UI uses utility language (headings name the area); buttons are verb + object; errors say what happened and how to fix it. |
+Core numbers: product UI scale 12/14/16/20/24/30px with body at 16px (dense 14px); 4px spacing base; at most 2 type families; one accent (about 10% of the surface or less, never the only state signal); one radius scale; motion 100-350ms with a reduced-motion path; mobile-first layout. Read [references/craft-defaults.md](references/craft-defaults.md) for the full table (type, spacing, controls, color, shape, motion, layout, icons, copy) before choosing values.
 
 ### 6. Run the render–critique–fix loop
 
@@ -147,23 +132,7 @@ State the brief in two or three lines, what you built, the evidence (screenshots
 
 ## Generic-AI tells
 
-Models drift toward the statistical center of the web. Default away from these; keep one only when the brief or brand calls for it, and say so.
-
-| Tell | Default instead |
-|---|---|
-| Purple/indigo → pink gradients, gradient text, glow orbs, bokeh blobs | One accent derived from the brand or domain; atmosphere from real imagery, texture, or typography |
-| A palette that lands in a stock family — purple-blue, cream/beige "editorial", navy/slate dark, espresso/orange — with no reason in the brief | Choose neutral temperature and accent hue from the domain; check the final palette against this list |
-| The default font stack on a brand surface, or this season's replacement default (e.g. Space Grotesk) everywhere | A pairing chosen for the direction; a generic UI sans only where the product system uses one |
-| Centered hero + logo strip + three equal icon cards + testimonial grid | Structure from the argument or the task; show the actual product early; asymmetric or editorial composition |
-| Cards everywhere, cards inside cards, page sections styled as floating cards | Cards for repeated items, modals, and framed tools; otherwise spacing, alignment, and dividers |
-| An eyebrow label over every heading, pill and badge overload, emoji as icons, sparkles meaning "AI" | One label system used sparingly; icons from one set; text labels |
-| Clichés ("supercharge", "seamless", "unlock") or instructional text inside product UI | Concrete, product-specific copy; headings that name the area |
-| Invented proof: logos, testimonials, "10k+ teams", "99.9% uptime" | Real, sourced proof or nothing; sample data labeled as sample |
-| Light-gray body text; content that matters set below 14px | Muted text still ≥ 4.5:1; body ≥ 16px (dense UI ≥ 14px); 12px only for captions and metadata |
-| Heavy drop shadows, glass panels, `rounded-3xl` on everything | Hairline borders, one or two shadow levels, radius from the scale |
-| `transition: all`, bouncing or infinite decorative motion, motion on every hover | Named properties, short durations, motion only where it explains a change |
-| Dark mode by inverting to #000 and #fff | Separately tuned tokens: near-black surfaces, off-white text, desaturated accent |
-| Every control at the same weight, several primary buttons | One primary per region; secondary and tertiary styles for the rest |
+Models drift toward the statistical center of the web: purple/indigo gradients and glow, stock palettes, default font stacks, centered hero plus three equal cards, cards inside cards, eyebrow-label and pill overload, invented proof (logos, testimonials, uptime), heavy shadows and glass, `transition: all`, dark mode by inversion, several primary buttons. Keep one only when the brief or brand calls for it, and say so. Read [references/generic-ai-tells.md](references/generic-ai-tells.md) for the full table with the default to use instead, and check the final design against it.
 
 ## Review mode
 

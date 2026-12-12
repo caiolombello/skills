@@ -1,12 +1,12 @@
 # Model and runtime routing
 
-Use this only when choosing a computer-use worker or reconciling provider guidance. Discover the live provider/model/options and the actual child's tool surface; model names below are a dated starting preference, not a permanent ranking or permission to switch.
+Use this only when choosing a computer-use worker or reconciling provider guidance. Discover the live provider/model/options and the actual child's tool surface; do not treat any model as a permanent ranking or as permission to switch.
 
-## Initial preference
+## Choosing a model
 
-This personal library's starting preference is OpenAI for visual interaction. As reviewed on 2026-10-27, official documentation positions `gpt-6.1-terra` for visual reasoning and precise computer use. Start with Terra at medium effort for a clear, bounded interaction; Sol at medium for mixed coding/UI work; consider Astra for difficult investigation or uncertain multi-step work. Increase effort when evidence justifies the extra cost. Preserve explicit user model/provider choices and supported runtime settings.
+Discover the provider's current computer-use model from its documentation and live catalog (see the sources below); do not rely on a remembered model id. Prefer the model the provider documents for visual reasoning and precise computer use, at the lowest effort that suits a clear, bounded interaction; raise effort when evidence justifies the extra cost. Preserve explicit user model/provider choices and supported runtime settings.
 
-Check the current catalog before selecting these models. If the requested model/provider is unavailable, say so without silently substituting. Do not assume an API model alias is a valid Codex/Cursor/other harness slug. No controlled comparison in this library establishes that OpenAI wins every GUI task.
+If the requested model/provider is unavailable, say so without silently substituting. Do not assume an API model alias is a valid Codex/Cursor/other harness slug.
 
 Keep the work in the main loop when it already has suitable tools/model/context. Delegate when a different supported model or an isolated surface adds a concrete benefit. A child needs the target, authorized actions and exclusions, starting evidence, tool/session access, control ownership, finish condition, and required readback. A screenshot handed to a child can support analysis; it does not transfer control. Never place secrets in the brief.
 

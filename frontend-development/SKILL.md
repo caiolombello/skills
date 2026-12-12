@@ -30,7 +30,7 @@ Implement production frontend behavior in the project’s stack without inventin
 5. **Preserve user work.** Late async responses, refreshes, validation, and retries must not silently overwrite manual input.
 6. **Do not invent contracts.** Read generated clients, schemas, API types, fixtures, and actual call sites.
 7. **Verify with observable evidence.** Compilation alone does not prove interaction, layout, or accessibility.
-8. **Meet the visual bar.** When a change adds or restyles UI, apply [`frontend-design`](../frontend-design)'s craft defaults and pass its render–critique gate before calling it done.
+8. **Meet the visual bar.** When a change adds or restyles UI, apply [`frontend-design`](../frontend-design)'s craft defaults and pass its render–critique gate before calling it done. Skip the gate for a change with no visual effect (for example a state-only or logic-only fix); say so in the report.
 
 ## Workflow
 
