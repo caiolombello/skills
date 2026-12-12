@@ -5,9 +5,9 @@ description: Create a paste-ready continuation briefing when the user asks to ha
 
 # Handoff
 
-Produce a concise briefing that another Codex session can use without reading the full conversation.
+Produce a concise briefing that another agent session can use without reading the full conversation.
 
-In T3 Code, follow [thread continuity](../t3-workflows/references/surfaces-and-context.md) for actual thread reads/links, bounded history and app-owned workspace moves. Writing this brief does not create a thread, move a workspace, or schedule future work. A recalled result still needs reconciliation with current evidence.
+If the host app has its own thread or workspace continuity features, use them for actual thread reads, links, and workspace moves (for T3 Code, see [thread continuity](../t3-workflows/references/surfaces-and-context.md)). Writing this brief does not create a thread, move a workspace, or schedule future work. A recalled result still needs reconciliation with current evidence.
 
 Before writing it:
 
