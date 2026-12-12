@@ -9,7 +9,7 @@ from pathlib import Path
 
 try:
     from doctor import diagnose
-    from skill_metadata import manifests, metadata
+    from skill_metadata import git_ignored, manifests, metadata
 except ImportError:
     sys.exit("Install check dependencies with: python3 -m pip install -r setup/requirements-checks.txt")
 
@@ -19,10 +19,13 @@ def cell(text):
 
 
 def render(repo):
-    report = diagnose(repo)
+    # Public skills only: gitignored (private) folders never reach the catalog.
+    report = diagnose(repo, private=False)
     errors = [item for item in report["findings"] if item["level"] == "error"]
     if errors:
         raise ValueError("invalid source; run setup/doctor.py for details")
+    if git_ignored(repo, report["skills"]):
+        raise ValueError("refusing to list gitignored skill folders")
     profiles = manifests(repo)
     lines = [
         "# Skill catalog", "",

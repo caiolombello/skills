@@ -1,6 +1,9 @@
 """Read source metadata without importing or executing skill payloads."""
+import os
 import re
 from pathlib import Path
+import subprocess
+import sys
 
 import yaml
 
@@ -8,9 +11,42 @@ NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FIELDS = {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
 
 
-def source_skills(repo):
-    return [p for p in sorted(repo.iterdir()) if not p.name.startswith(".")
-            and (p / "SKILL.md").exists()]
+def git_ignored(repo, names):
+    """Names git ignores at the top of ``repo``, or None when repo is not a git toplevel.
+
+    The user's global excludes file is disabled so local results match CI;
+    .gitignore and .git/info/exclude still apply.
+    """
+    if not names:
+        return set()
+    try:
+        top = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True)
+    except OSError:
+        top = None
+    if top is None or top.returncode or Path(top.stdout.strip()).resolve() != repo.resolve():
+        if (repo / ".git").exists():
+            print(f"warning: git unavailable for {repo}; gitignored skill folders are not excluded",
+                  file=sys.stderr)
+        return None
+    result = subprocess.run(
+        ["git", "-C", str(repo), "-c", "core.excludesFile=" + os.devnull, "check-ignore", "-z", "--stdin"],
+        input="\0".join(names) + "\0", capture_output=True, text=True)
+    # check-ignore exits 1 when nothing is ignored; anything else must not pass silently.
+    if result.returncode not in (0, 1):
+        raise ValueError("git check-ignore failed: " + result.stderr.strip())
+    return {name for name in result.stdout.split("\0") if name}
+
+
+def source_skills(repo, public=True):
+    """Skill folders at the repository top; public excludes gitignored (private) folders."""
+    skills = [p for p in sorted(repo.iterdir()) if not p.name.startswith(".")
+              and (p / "SKILL.md").exists()]
+    if public:
+        hidden = git_ignored(repo, [p.name for p in skills])
+        if hidden:
+            skills = [p for p in skills if p.name not in hidden]
+    return skills
 
 
 def metadata(skill):

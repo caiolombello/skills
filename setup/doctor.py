@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 try:
     from skill_metadata import manifests, metadata, source_skills
-    from install import PROVIDERS, fingerprint
+    from install import PROVIDERS, fingerprint, normalize, walk
 except ImportError:
     sys.exit("Install check dependencies with: python3 -m pip install -r setup/requirements-checks.txt")
 
@@ -22,11 +22,13 @@ def add(report, level, code, path, message):
                                "path": str(path), "message": message})
 
 
-def local_references(path, repo, report):
+def local_references(path, repo, report, private=()):
     """Check inline Markdown destinations, excluding fences/URLs/fragments/templates.
 
     This is deliberately not a Markdown renderer or a checker of prose/code paths.
     Missing references are warnings: some intentionally target optional/private skills.
+    Targets inside ``private`` (gitignored) skill folders are reported exactly like
+    missing ones, so a local checkout and CI produce the same findings.
     """
     fence = None
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -52,12 +54,12 @@ def local_references(path, repo, report):
             if target != repo and repo not in target.parents:
                 add(report, "warning", "external-reference", path,
                     f"line {number}: local target outside source repository: {value}")
-            elif not target.exists():
+            elif not target.exists() or any(inside(target, folder) for folder in private):
                 add(report, "warning", "reference", path,
                     f"line {number}: unavailable local target: {value}")
 
 
-def evaluation(path, repo, report):
+def evaluation(path, repo, report, known=None):
     try:
         if path.is_symlink() or not path.is_file():
             raise ValueError("evaluation must be a regular file")
@@ -80,7 +82,7 @@ def evaluation(path, repo, report):
             expectations = case.get("expectations")
             primary = case.get("primary")
             if expectations is None:
-                if primary not in [*report["skills"], "none"]:
+                if primary not in [*(report["skills"] if known is None else known), "none"]:
                     raise ValueError(f"{case_id}: missing expectations or valid primary skill")
             elif not isinstance(expectations, list) or not expectations or any(
                     not isinstance(item, str) or not item.strip() for item in expectations):
@@ -98,24 +100,39 @@ def evaluation(path, repo, report):
         add(report, "error", "evaluation", path, str(error))
 
 
-def diagnose(repo):
-    report = {"version": 1, "skills": [], "findings": [], "installed": [],
+def inspect_skill(path, repo, report, bucket, private=()):
+    # Do not parse external sources reached via a skill or payload symlink.
+    # Generated folders (node_modules, caches) are not payload and are skipped.
+    links = [path] if path.is_symlink() else [p for p in walk(path) if p.is_symlink()]
+    if links:
+        for link in links:
+            add(report, "error", "source-link", link, "source payload symlink; not inspected")
+        return
+    try:
+        metadata(path)
+        report[bucket].append(path.name)
+        for doc in walk(path):
+            if doc.suffix == ".md" and doc.is_file():
+                local_references(doc, repo, report, private)
+    except (ValueError, OSError) as error:
+        add(report, "error", "metadata", path, str(error))
+
+
+def diagnose(repo, private=True):
+    """Validate public source skills; with ``private``, also gitignored local ones.
+
+    Private skills never enter ``report["skills"]`` (the public set used for the
+    catalog, profiles and evaluation routing); they are listed in ``report["private"]``.
+    """
+    report = {"version": 1, "skills": [], "private": [], "findings": [], "installed": [],
               "runtime_verified": False}
-    for path in source_skills(repo):
-        # Do not parse external sources reached via a skill or payload symlink.
-        links = [path] if path.is_symlink() else [p for p in path.rglob("*") if p.is_symlink()]
-        if links:
-            for link in links:
-                add(report, "error", "source-link", link, "source payload symlink; not inspected")
-            continue
-        try:
-            metadata(path)
-            report["skills"].append(path.name)
-            for doc in sorted(path.rglob("*.md")):
-                if doc.is_file():
-                    local_references(doc, repo, report)
-        except (ValueError, OSError) as error:
-            add(report, "error", "metadata", path, str(error))
+    public = source_skills(repo)
+    hidden = [p for p in source_skills(repo, public=False) if p not in public]
+    for path in public:
+        inspect_skill(path, repo, report, "skills", hidden)
+    if private:
+        for path in hidden:
+            inspect_skill(path, repo, report, "private")
     if not report["skills"]:
         add(report, "error", "empty-source", repo, "no valid source skills found")
     try:
@@ -134,6 +151,10 @@ def diagnose(repo):
         path = repo / name / "evals/scenarios.json"
         if path.exists():
             evaluation(path, repo, report)
+    for name in report["private"]:
+        path = repo / name / "evals/scenarios.json"
+        if path.exists():
+            evaluation(path, repo, report, report["skills"] + report["private"])
     routing = repo / "setup/evals/description-routing.json"
     if routing.exists():
         if any(p.is_symlink() for p in [routing, routing.parent, routing.parent.parent]):
@@ -160,7 +181,9 @@ def installed(report, repo, home, providers):
         except (ValueError, OSError):
             owned = {}
             add(report, "warning", "state", state, "invalid or unreadable ownership state")
-    source = {name: (repo / name).resolve() for name in report["skills"]}
+    # Private skills stay installable through local manifests; recognize them too.
+    source = {name: (repo / name).resolve() for name in report["skills"] + report.get("private", [])}
+    desired_cache = {}
     for provider in providers:
         roots = [home / PROVIDERS[provider]]
         if provider in {"codex", "opencode", "gemini", "cursor"}:
@@ -198,9 +221,11 @@ def installed(report, repo, home, providers):
                     else:
                         status = "foreign-link"  # No content read through unknown links.
                 elif skill_name in source and target.is_dir():
-                    current, desired = fingerprint(target), fingerprint(source[skill_name])
+                    if skill_name not in desired_cache:  # Same source for every root/provider.
+                        desired_cache[skill_name] = fingerprint(source[skill_name])
+                    current, desired = fingerprint(target), desired_cache[skill_name]
                     record = owned.get(str(target), owned.get(str(actual), {}))
-                    recorded = record.get("fingerprint") if isinstance(record, dict) else None
+                    recorded = normalize(record.get("fingerprint")) if isinstance(record, dict) else None
                     if recorded is not None and current != recorded:
                         status = "locally-edited-copy"
                     elif current == desired:
@@ -240,6 +265,8 @@ def main():
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
         print(f"Source skills: {len(report['skills'])}; runtime verification: not performed")
+        if report["private"]:
+            print(f"Private (gitignored) skills also validated, excluded from public checks: {len(report['private'])}")
         print(f"Installed entries inspected: {len(report['installed'])}")
         for item in report["findings"]:
             print(f"{item['level'].upper()} {item['code']}: {item['path']}: {item['message']}")

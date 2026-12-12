@@ -1,9 +1,12 @@
 """Generated catalog behavior: deterministic output and explicit writes only."""
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+import hermetic_git
 
 SCRIPT = Path(__file__).resolve().parents[1] / "build_catalog.py"
 
@@ -21,7 +24,7 @@ class CatalogTests(unittest.TestCase):
 
     def run_cli(self, *args, code=0):
         result = subprocess.run([sys.executable, str(SCRIPT), "--repo", str(self.repo), *args],
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, env=hermetic_git.git_env(self.repo))
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return result
 
@@ -48,6 +51,22 @@ class CatalogTests(unittest.TestCase):
         (self.repo / "CATALOG.md").symlink_to(outside)
         self.run_cli("--apply", code=2)
         self.assertEqual(outside.read_text(), "preserve")
+
+
+    def test_gitignored_skill_is_never_listed(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        hermetic_git.git(self.repo, "init", "-q")
+        (self.repo / ".gitignore").write_text("private-skill/\n")
+        private = self.repo / "private-skill"
+        private.mkdir()
+        (private / "SKILL.md").write_text("---\nname: private-skill\ndescription: Local only.\n---\n")
+        self.run_cli("--apply")
+        catalog = (self.repo / "CATALOG.md").read_text()
+        self.assertNotIn("private-skill", catalog)
+        self.assertIn("[demo-skill](demo-skill/SKILL.md)", catalog)
+        self.assertIn("1 source skills.", catalog)
+        self.run_cli()
 
 
 if __name__ == "__main__":
