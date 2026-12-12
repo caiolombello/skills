@@ -88,7 +88,7 @@ window. Verify coverage before accepting a clean result.
 | S3 Protection, EKS audit log monitoring, or AI Protection off | S3 data-event findings and S3 data-compromise sequences (ETD does not enable S3 Protection); Kubernetes API activity; AI model misuse findings | Detector features. |
 | S3 Malware Protection not set for the bucket, or Malware Protection for Backup off for the vault | No scan verdict on objects or recovery points | Per bucket or vault; check role and KMS access. |
 | GuardDuty not enabled in a Region or member account | Everything there | Organization auto-enable status and member list. |
-| Suppression rule matched the activity | Finding archived, not forwarded | Query archived findings (section 4). |
+| Suppression rule matched the activity | Finding archived, not forwarded | Query archived findings (section 4). Plan prerequisites and cost: [security-services-operations.md](../../aws-security-posture/references/security-services-operations.md) section 3.1. |
 
 Read-only shapes (resolve the target first):
 

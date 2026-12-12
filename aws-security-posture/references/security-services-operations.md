@@ -153,8 +153,7 @@ Runtime Monitoring gaps that silently reduce coverage:
   Endpoint Creation Failed" points to shared VPCs (enable it in the VPC owner account) or custom DNS (keep VPC
   DNS resolution enabled).
 
-Suppressed findings are archived and not sent to Security Hub, S3, Detective, or CloudWatch, so suppress
-narrowly. Cost drivers: CloudTrail management and S3 data event volume, Flow Log and DNS volume, each optional
+Suppression is a triage topic: see [GuardDuty noise reduction](../../aws-security-incident-response/references/detection-and-investigation-services.md) (section 4) before adding any rule. Cost drivers: CloudTrail management and S3 data event volume, Flow Log and DNS volume, each optional
 plan, and newly added or resumed members (billed as threat analytics under Security Hub). Levers: CloudWatch
 alarms on per-plan usage metrics and dated plan rollouts. Treat disabling a plan as a coverage decision first;
 plans feed Extended Threat Detection.
