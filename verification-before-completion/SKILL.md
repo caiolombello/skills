@@ -53,11 +53,13 @@ Match check to change:
 
 ## Run and record
 
-Record exact commands and outcomes:
+Record exact commands and outcomes.
 
 Identify the relevant head/base SHA or working-tree snapshot and environment. For uncommitted work, record enough of the diff/file hashes or artifacts to distinguish the checked bytes. Do not assign a test result to a later materially changed version without rerunning affected checks.
 
 Keep local checks, remote CI, automated review, required human approval, deployed version, and observed production behavior separate. Use explicit outcomes such as PASS, FAIL, NOT RUN, UNAVAILABLE, or NOT CONFIGURED. An absent check is not a passing check, and local tests do not prove deployment or production stability.
+
+Example record:
 
 ```markdown
 Verified:
