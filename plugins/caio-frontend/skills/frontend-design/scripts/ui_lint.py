@@ -540,6 +540,29 @@ def render_text(linter: Linter, max_locations: int) -> str:
     return "\n".join(out)
 
 
+_GIT_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+
+
+def git_unquote(name: str) -> str:
+    """Decode a C-style quoted path from git output; unquoted names pass through."""
+    if len(name) < 2 or not (name.startswith('"') and name.endswith('"')):
+        return name
+    body, out, i = name[1:-1], bytearray(), 0
+    while i < len(body):
+        if body[i] == "\\" and i + 1 < len(body):
+            if body[i + 1] in _GIT_ESCAPES:
+                out.append(_GIT_ESCAPES[body[i + 1]])
+                i += 2
+                continue
+            if re.fullmatch(r"[0-7]{3}", body[i + 1:i + 4]):
+                out.append(int(body[i + 1:i + 4], 8))
+                i += 4
+                continue
+        out += body[i].encode("utf-8", "surrogateescape")
+        i += 1
+    return out.decode("utf-8", "surrogateescape")
+
+
 def changed_lines(ref: str) -> dict[Path, set[int] | None] | str | None:
     """Lines added or modified since ref per file (None = whole untracked file), or None outside git."""
     def git(*args: str) -> str:
@@ -548,23 +571,40 @@ def changed_lines(ref: str) -> dict[Path, set[int] | None] | str | None:
         top = Path(git("rev-parse", "--show-toplevel").strip())
         if ref == "HEAD" and subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], capture_output=True).returncode:
             return "all"  # no commits yet: everything is new
-        diff = git("diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=ACMR", ref)
-        untracked = git("ls-files", "--others", "--exclude-standard", "--full-name", ":/").splitlines()
+        # Pin the output format against user config (diff.noprefix, diff.mnemonicPrefix,
+        # diff.relative, core.quotePath, textconv) so paths always parse as b/<top-relative>.
+        diff = git("-c", "core.quotePath=false", "diff", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/",
+                   "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMR", ref)
+        untracked = git("ls-files", "-z", "--others", "--exclude-standard", "--full-name", ":/").split("\0")
     except (OSError, subprocess.CalledProcessError):
         return None
     changed: dict[Path, set[int] | None] = {}
     current = None
+    header = False  # "+++ " is a file header only between "diff --git" and the first hunk
     for line in diff.splitlines():
-        if line.startswith("+++ "):
-            current = None if line[4:] == "/dev/null" else (top / line[6:]).resolve()
+        if line.startswith("diff --git "):
+            header = True
+        elif header and line.startswith("+++ "):
+            name = line[4:]
+            if name.endswith("\t"):  # git appends a tab to unquoted names containing spaces
+                name = name[:-1]
+            name = git_unquote(name)
+            if name == "/dev/null":
+                current = None
+                continue
+            if not name.startswith("b/"):
+                return None  # unknown header format: fail closed rather than hide findings
+            current = (top / name[2:]).resolve()
+            changed.setdefault(current, set())
+        elif line.startswith("@@"):
+            header = False
             if current is not None:
-                changed.setdefault(current, set())
-        elif line.startswith("@@") and current is not None:
-            m = re.search(r"\+(\d+)(?:,(\d+))?", line)
-            start, count = int(m.group(1)), int(m.group(2) or 1)
-            changed[current].update(range(start, start + count))
+                m = re.search(r"\+(\d+)(?:,(\d+))?", line)
+                start, count = int(m.group(1)), int(m.group(2) or 1)
+                changed[current].update(range(start, start + count))
     for name in untracked:
-        changed[(top / name).resolve()] = None
+        if name:
+            changed[(top / name).resolve()] = None
     return changed
 
 
