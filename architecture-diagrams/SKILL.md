@@ -46,6 +46,10 @@ Keep title, purpose, scope/environment, version, date, and source freshness
 inside the diagram or its adjacent description. Do not write outputs inside the
 skill directory.
 
+In the commands below, replace `<skill-dir>` with the absolute path of the
+folder that contains this SKILL.md, and set `OUT` to an output directory
+outside it (for example `OUT=./diagrams; mkdir -p "$OUT"`).
+
 ## Choose the representation
 
 Read [references/notation-selection.md](references/notation-selection.md) and
@@ -112,15 +116,15 @@ scripts where they match the evidence:
 
 ```bash
 # Find exact built-in cloud/Kubernetes shape styles.
-python3 scripts/shapesearch.py "aws elastic kubernetes service"
+python3 <skill-dir>/scripts/shapesearch.py "aws elastic kubernetes service"
 
 # Terraform configuration -> graph -> editable Draw.io.
-python3 scripts/tfimports.py ./infra -o graph.json
-python3 scripts/autolayout.py graph.json --tune -o architecture.drawio
+python3 <skill-dir>/scripts/tfimports.py ./infra -o "$OUT/graph.json"
+python3 <skill-dir>/scripts/autolayout.py "$OUT/graph.json" --tune -o "$OUT/architecture.drawio"
 
 # Kubernetes manifests -> graph -> editable Draw.io.
-python3 scripts/k8simports.py ./manifests --group -o graph.json
-python3 scripts/autolayout.py graph.json --tune -o architecture.drawio
+python3 <skill-dir>/scripts/k8simports.py ./manifests --group -o "$OUT/graph.json"
+python3 <skill-dir>/scripts/autolayout.py "$OUT/graph.json" --tune -o "$OUT/architecture.drawio"
 ```
 
 Load [references/official-icon-sources.md](references/official-icon-sources.md)
@@ -152,16 +156,16 @@ explicit labels.
 Draw.io:
 
 ```bash
-python3 scripts/validate.py architecture.drawio --score
-python3 scripts/edgeports.py architecture.drawio --dry-run
-python3 scripts/edgeports.py architecture.drawio -o architecture-routed.drawio
-python3 scripts/validate.py architecture-routed.drawio --strict
+python3 <skill-dir>/scripts/validate.py "$OUT/architecture.drawio" --score
+python3 <skill-dir>/scripts/edgeports.py "$OUT/architecture.drawio" --dry-run
+python3 <skill-dir>/scripts/edgeports.py "$OUT/architecture.drawio" -o "$OUT/architecture-routed.drawio"
+python3 <skill-dir>/scripts/validate.py "$OUT/architecture-routed.drawio" --strict
 ```
 
 Excalidraw:
 
 ```bash
-python3 scripts/validate_excalidraw.py architecture.excalidraw --strict --score
+python3 <skill-dir>/scripts/validate_excalidraw.py "$OUT/architecture.excalidraw" --strict --score
 ```
 
 Treat errors as blockers. Investigate warnings; suppress none without a reason.
@@ -175,16 +179,16 @@ Render the actual editable source; do not review a separately redrawn preview.
 Draw.io example:
 
 ```bash
-drawio -x -f svg -e -o architecture.svg architecture.drawio
-drawio -x -f png -s 2 -o architecture.png architecture.drawio
+drawio -x -f svg -e -o "$OUT/architecture.svg" "$OUT/architecture.drawio"
+drawio -x -f png -s 2 -o "$OUT/architecture.png" "$OUT/architecture.drawio"
 ```
 
 Excalidraw example:
 
 ```bash
-uv run --with playwright==1.62.0 \
-  python scripts/render_excalidraw.py architecture.excalidraw \
-  --svg architecture.svg --png architecture.png --scale 2
+uv run --with playwright \
+  python <skill-dir>/scripts/render_excalidraw.py "$OUT/architecture.excalidraw" \
+  --svg "$OUT/architecture.svg" --png "$OUT/architecture.png" --scale 2
 ```
 
 Open the SVG/PNG and inspect it visually. Check at both fit-to-page and 100%:
