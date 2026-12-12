@@ -176,9 +176,9 @@ replacing them.
 | [`cost-optimization-aws`](./cost-optimization-aws) | FinOps discipline for AWS: visibility (CUR + tagging), right-sizing, Savings Plans, NAT/data-transfer waste, CloudWatch Logs hygiene. |
 | [`kubectl-workflows`](./kubectl-workflows) | **tooling-specific: requires `kubectl`.** Explicit `--context`/`--namespace`, server-side dry-run + diff, `kubectl debug` over `exec`, safe deletes. |
 | [`karpenter-workflows`](./karpenter-workflows) | **tooling-specific: requires `kubectl`; provider docs required; cloud CLI may be needed for provider-side verification.** Safe design, tuning, and troubleshooting of Karpenter `NodePool` / `NodeClass` capacity control. |
-| [`helm-workflows`](./helm-workflows) | **tooling-specific: requires `helm`.** Chart authoring + safe upgrade. `helm diff` before upgrade, `--atomic --wait`, values hierarchy, ArgoCD/Helmfile patterns. |
+| [`helm-workflows`](./helm-workflows) | **tooling-specific: requires `helm`.** Chart authoring + safe upgrade. `helm diff` before upgrade, automatic rollback on failure (`--atomic` on Helm 3, `--rollback-on-failure` on Helm 4), values hierarchy, ArgoCD/Helmfile patterns. |
 | [`terraform-iac-expert`](./terraform-iac-expert) | **tooling-specific: requires Terraform/OpenTofu.** Module design, project structure, state, testing, governance. Detailed knowledge base in `references/best-practices.md`. |
-| [`container-image-hardening`](./container-image-hardening) | Secure, fast, small container images. Dockerfile structure, BuildKit cache mounts, multi-arch, Trivy/Grype scan, Syft SBOM, cosign, Copacetic. |
+| [`container-image-hardening`](./container-image-hardening) | Secure, fast, small container images. Dockerfile structure, BuildKit cache mounts, multi-arch, Trivy/Grype scan, Syft SBOM, cosign; rebuild to fix CVEs (Copacetic only as an emergency patch). |
 | [`monorepo-strategy`](./monorepo-strategy) | Task runner + affected-graph + remote cache + boundary enforcement. Turborepo / Nx / Bazel / pnpm-Yarn-uv-Cargo workspaces. Polyglot-ready. |
 
 ### Release & production operations (SRE)
@@ -218,7 +218,7 @@ replacing them.
 | [`t3-workflows`](./t3-workflows) | **tooling-specific: T3 Code.** Route delegation, schedules/webhooks, continuation and supported surfaces through current app-owned tools. |
 | [`blog-posting`](./blog-posting) | Draft and edit articles with a clear purpose, supported claims, and the author's voice. Complements `natural-writing`; the bundled lint offers advisory review, not an authorship test. |
 | [`pr-followup`](./pr-followup) | Follow a requested PR/MR through checks and verified feedback, using native events when available, preserving scope and stopping before any unauthorized merge. |
-| [`backstage-scaffolder-architect`](./backstage-scaffolder-architect) | Generates Backstage Scaffolder templates (template.yaml + skeleton) with correct `${{ ... }}` syntax across all three contexts. Useful if you run a Backstage developer portal. |
+| [`backstage-scaffolder-architect`](./backstage-scaffolder-architect) | Generates Backstage Scaffolder templates (template.yaml + skeleton) using `${{ ... }}` consistently in template.yaml and skeleton content, file names and paths. Useful if you run a Backstage developer portal. |
 | [`skill-creator`](./skill-creator) | Official Anthropic skill for creating and iteratively improving skills. Vendored from [anthropics/skills](https://github.com/anthropics/skills) under Apache 2.0. |
 | [`skill-creator-opencode`](./skill-creator-opencode) | Adapter that runs the skill-creator trigger-eval loop against OpenCode instead of `claude -p`. Works with any provider / model. |
 
