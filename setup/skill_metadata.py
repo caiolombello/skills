@@ -3,7 +3,6 @@ import os
 import re
 from pathlib import Path
 import subprocess
-import sys
 
 import yaml
 
@@ -12,30 +11,34 @@ FIELDS = {"name", "description", "license", "allowed-tools", "metadata", "compat
 
 
 def git_ignored(repo, names):
-    """Names git ignores at the top of ``repo``, or None when repo is not a git toplevel.
+    """Top-level folder names in ``repo`` that git ignores; None outside a git work tree.
 
     The user's global excludes file is disabled so local results match CI;
-    .gitignore and .git/info/exclude still apply.
+    .gitignore and .git/info/exclude still apply. Both the folder and its SKILL.md
+    are asked about, so patterns such as ``name/*`` or ``/name/**`` count as well.
+    A checkout that git cannot inspect is an error: a private skill must never be
+    treated as public because the question could not be answered.
     """
     if not names:
         return set()
+
+    def git(*args, **options):
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, **options)
     try:
-        top = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
-                             capture_output=True, text=True)
+        inside = git("rev-parse", "--is-inside-work-tree")
     except OSError:
-        top = None
-    if top is None or top.returncode or Path(top.stdout.strip()).resolve() != repo.resolve():
+        inside = None
+    if inside is None or inside.returncode or inside.stdout.strip() != "true":
         if (repo / ".git").exists():
-            print(f"warning: git unavailable for {repo}; gitignored skill folders are not excluded",
-                  file=sys.stderr)
+            raise ValueError(f"git cannot inspect {repo}; gitignored (private) skills cannot be told apart")
         return None
-    result = subprocess.run(
-        ["git", "-C", str(repo), "-c", "core.excludesFile=" + os.devnull, "check-ignore", "-z", "--stdin"],
-        input="\0".join(names) + "\0", capture_output=True, text=True)
+    paths = [path for name in names for path in (name, name + "/SKILL.md")]
+    result = git("-c", "core.excludesFile=" + os.devnull, "check-ignore", "-z", "--stdin",
+                 input="\0".join(paths) + "\0")
     # check-ignore exits 1 when nothing is ignored; anything else must not pass silently.
     if result.returncode not in (0, 1):
         raise ValueError("git check-ignore failed: " + result.stderr.strip())
-    return {name for name in result.stdout.split("\0") if name}
+    return {path.split("/", 1)[0] for path in result.stdout.split("\0") if path}
 
 
 def source_skills(repo, public=True):

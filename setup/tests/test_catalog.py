@@ -68,6 +68,46 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("1 source skills.", catalog)
         self.run_cli()
 
+    def private_skill(self, repo):
+        private = repo / "private-skill"
+        private.mkdir()
+        (private / "SKILL.md").write_text("---\nname: private-skill\ndescription: Local only.\n---\n")
+
+    def test_gitignore_patterns_for_folder_contents_also_hide_the_skill(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        hermetic_git.git(self.repo, "init", "-q")
+        self.private_skill(self.repo)
+        for pattern in ("private-skill/*", "/private-skill/**", "private-skill/SKILL.md"):
+            with self.subTest(pattern):
+                (self.repo / ".gitignore").write_text(pattern + "\n")
+                (self.repo / "CATALOG.md").unlink(missing_ok=True)
+                self.run_cli("--apply")
+                self.assertNotIn("private-skill", (self.repo / "CATALOG.md").read_text())
+
+    def test_skill_ignored_by_an_enclosing_repository_is_hidden(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        outer = self.repo / "outer"
+        inner = outer / "library"
+        (inner / "demo-skill").mkdir(parents=True)
+        (inner / "demo-skill/SKILL.md").write_text("---\nname: demo-skill\ndescription: Public.\n---\n")
+        self.private_skill(inner)
+        hermetic_git.git(outer, "init", "-q")
+        (outer / ".gitignore").write_text("library/private-skill/\n")
+        result = subprocess.run([sys.executable, str(SCRIPT), "--repo", str(inner), "--apply"],
+                                capture_output=True, text=True, env=hermetic_git.git_env(outer))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("private-skill", (inner / "CATALOG.md").read_text())
+
+    def test_checkout_git_cannot_inspect_fails_closed(self):
+        self.private_skill(self.repo)
+        (self.repo / ".gitignore").write_text("private-skill/\n")
+        (self.repo / ".git").write_text("gitdir: /nonexistent\n")
+        result = self.run_cli("--apply", code=2)
+        self.assertIn("cannot be told apart", result.stderr)
+        self.assertFalse((self.repo / "CATALOG.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
