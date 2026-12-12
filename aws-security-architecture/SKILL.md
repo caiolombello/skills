@@ -1,6 +1,6 @@
 ---
 name: aws-security-architecture
-description: Design and review preventive AWS security architectures across accounts, identity, network, data, logging, and workloads. Use for landing zones, threat models, least privilege, cross-account access, or security architecture decisions; not live incidents or Security Hub finding triage.
+description: Design and review preventive AWS security architectures across accounts, identity, network, data, logging, and workloads. Use for landing zones, threat models, least privilege, cross-account access, network and edge protection (WAF, Network Firewall, DNS Firewall, certificates), or security architecture decisions; not live incidents or Security Hub finding triage.
 ---
 
 <!-- Inspired by aws/agent-toolkit-for-aws rules and AWS service skills (Apache-2.0) and aws/aws-security-services-best-practices (MIT-0). See ../CREDITS.md -->

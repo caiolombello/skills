@@ -3,7 +3,7 @@
 Use this reference to design or review how an AWS workload is protected at the
 network, DNS, HTTP, DDoS, and certificate layers. It expands section 3
 ("Network and edge") of [architecture-review.md](architecture-review.md) and is
-distilled from the AWS Security Services Best Practices guides (snapshot,
+distilled from the AWS Security Services Best Practices guides (snapshot `11dcf73`,
 MIT-0). Service behavior, quotas, and names change, so confirm version-sensitive
 claims in current AWS documentation; where upstream pages conflict or are
 incomplete, this file says so. For Terraform modelling of WAF and Network
