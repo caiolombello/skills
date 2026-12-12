@@ -11,7 +11,7 @@ The rules file is the persistent, session-level context every coding agent reads
 
 This skill covers: **which file, what goes in it, what stays out, how to keep it current**.
 
-Preserve existing user preferences, provider adaptations, and project policies. A rules audit is not authorization to migrate models, change permissions, set up CI, publish, or create extra documentation.
+Preserve existing user preferences, provider adaptations, and project policies. A rules audit is not authorization to migrate models, change permissions, set up CI, publish, or create extra documentation. For authorized global quality preferences, [assets/quality-core.pt-BR.md](assets/quality-core.pt-BR.md) supplies a small reusable output snippet (in Brazilian Portuguese); do not install it merely because this skill was read.
 
 ## Which file to use
 
