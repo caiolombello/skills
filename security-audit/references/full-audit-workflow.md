@@ -27,7 +27,7 @@ Resolve before reconnaissance:
 
 The parent (coordinating agent) creates and is the **only writer** of the shared files: `run-metadata.json`, `architecture.md`, `coverage-ledger.json`, `findings.json`, `REPORT.md`, `FINDINGS-DETAIL.md`, `NEEDS-VALIDATION.md`.
 
-Each hunter or verifier gets `<output-dir>/agents/<agent-id>/scratch/` and a parent-owned `artifacts/`. Agent IDs are lowercase and match `^[a-z0-9][a-z0-9_-]{0,63}$`, excluding Windows device names (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`); the ledger validator enforces this. Agents write only to their own `scratch/`, and return results to the parent instead of editing shared files, target source, or another agent's directory. Never use `/tmp` or the host home as a fallback write location.
+Each hunter or verifier gets `<output-dir>/agents/<agent-id>/scratch/` and a parent-owned `artifacts/`. Agent IDs are lowercase and match `^[a-z0-9][a-z0-9_-]{0,63}$`, excluding Windows device names (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`); the ledger validator enforces this. Agents write only to their own `scratch/`, and return results to the parent instead of editing shared files, target source, or another agent's directory. The default output directory under the host home is the only home-directory path allowed; never use it or `/tmp` as a fallback for anything else. If the host sandbox cannot write to the default directory, stop and ask for an external path.
 
 When roles run sequentially in one session, keep the same separation: per-role directories, and the parent step is the only one that edits shared files.
 

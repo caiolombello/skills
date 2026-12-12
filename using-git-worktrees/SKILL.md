@@ -13,7 +13,7 @@ Use this with `git-hygiene`. A worktree does not make unsafe git commands safe.
 
 ## When to use
 
-- A task will take more than one small commit.
+- A task will take more than one small commit (propose a worktree; create it only when requested or approved).
 - Multiple agents or sessions will work in parallel.
 - The current checkout has unrelated work in progress.
 - You need to test a risky approach without dirtying the main checkout.
@@ -80,9 +80,11 @@ chore/<short-task>
 Examples:
 
 ```bash
-git worktree add ../app-feat-login-rate-limit -b feat/login-rate-limit origin/main
-git worktree add ../infra-fix-alb-timeout -b fix/alb-timeout origin/main
+git worktree add ../app-feat-login-rate-limit -b feat/login-rate-limit --no-track origin/main
+git worktree add ../infra-fix-alb-timeout -b fix/alb-timeout --no-track origin/main
 ```
+
+`--no-track` keeps the new branch from tracking the base branch, so a bare `git push` cannot target it; publish with `git push -u origin HEAD`.
 
 Use the actual base branch for the repo (`main`, `master`, `develop`, or release branch). Do not assume.
 
@@ -111,7 +113,7 @@ unless the user asked for that repository change.
 2. Create the worktree:
 
    ```bash
-   git worktree add ../<repo>-<task> -b <type>/<task> origin/main
+   git worktree add ../<repo>-<task> -b <type>/<task> --no-track origin/main
    ```
 
 3. Capture the absolute path, enter the new directory, and verify:

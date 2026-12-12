@@ -171,56 +171,11 @@ After all required tests pass:
 
 Name tests as **sentences** describing behavior: `it('returns 422 for invalid email')`, not `it('validation')`.
 
-Before writing the body, name the realistic production change that should make
-the test fail. If the answer is only "the source text changed" or an intentional
-constant changed, redesign the test around an observable outcome. Derive
-expected values independently; do not call the implementation or one of its
-helpers to calculate both sides of the assertion.
+Before writing the body, name the realistic production change that should make the test fail, and derive expected values independently of the code under test. Read [references/writing-good-tests.md](references/writing-good-tests.md) ("Name the break", "Derive expectations independently") and use it when writing mocks, fixtures, test-only helpers, or tests for scripts and generated artifacts.
 
-Read [references/writing-good-tests.md](references/writing-good-tests.md) when
-writing mocks, fixtures, test-only helpers, or tests for scripts and generated
-artifacts.
+## Mocking, test pyramid, running tests fast
 
-## Mocking — use sparingly
-
-**Mock at boundaries, not internals.** Mocks that replace internal collaborators couple your tests to the wrong thing.
-
-| Mock it | Do not mock it |
-|---------|----------------|
-| Network / HTTP calls | Your own pure functions |
-| Databases (unless a real test DB is trivial) | Internal service classes |
-| Time (`Date.now`, `setTimeout`) | Business logic |
-| Random / UUID generation | Data structures |
-| Third-party SDKs at the boundary | Your own domain types |
-
-Prefer real collaborators wherever fast. An integration test with a real in-memory SQLite beats a unit test with 10 mocks.
-
-If a test needs >3 mocks to run, the code is probably coupled — consider refactoring the code, not the test.
-
-## Test pyramid — rough guide
-
-```
-        /\\
-       /E2E\\       small — expensive, slow, flakier
-      /------\\
-     / Integ. \\    medium — real DB / filesystem, mocked external APIs
-    /----------\\
-   /   Unit     \\  many — pure logic, fast, deterministic
-  /--------------\\
-```
-
-- **Unit tests** cover pure logic. Fast, many, deterministic.
-- **Integration tests** exercise real boundaries (DB, filesystem). Fewer, slower, higher value per test.
-- **E2E tests** prove full user flows. Expensive and flaky — keep to smoke-level coverage of critical journeys.
-
-If a unit test suffices, do not write an integration test. If an integration test suffices, do not write an e2e.
-
-## Running tests fast
-
-- Run a single failing test first: `pytest path/to/test.py::test_name`, `vitest run -t "name"`, `go test ./pkg -run TestName`.
-- Use the project's watch mode for the inner loop.
-- Isolate flaky tests with `--runInBand` / `--forks=1` to rule out parallel pollution.
-- In CI, fail fast on the first test failure when debugging locally; run full suite before merge.
+Mock at boundaries (network, time, randomness, third-party SDKs), not internal collaborators; prefer real collaborators wherever fast; more than three mocks in one test signals coupled code. Keep many fast unit tests, fewer integration tests, and smoke-level e2e. Run a single failing test first. Tables, the pyramid, and runner flags are in [references/mocking-pyramid-and-speed.md](references/mocking-pyramid-and-speed.md); read it when choosing what to mock, what level to test at, or how to speed up the loop.
 
 ## When NOT to use TDD
 

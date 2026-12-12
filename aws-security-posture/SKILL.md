@@ -1,6 +1,6 @@
 ---
 name: aws-security-posture
-description: Triage and govern AWS Security Hub and Security Hub CSPM findings and compliance controls, and run the security-service estate (GuardDuty, Inspector, Macie, Access Analyzer, Detective, Security Lake) for org rollout, coverage gaps, and cost. Use for FSBP, CIS, PCI DSS, NIST mappings, exceptions, risk acceptance, remediation, and revalidation; not active compromises.
+description: Use for Security Hub and Security Hub CSPM finding triage, compliance controls and exceptions (FSBP, CIS, PCI DSS, NIST), remediation and revalidation, and org-wide rollout, coverage, and cost of GuardDuty, Inspector, Macie, Access Analyzer, Detective, and Security Lake. Not active compromises.
 ---
 
 <!-- Inspired by aws/agent-toolkit-for-aws audit/remediation workflows (Apache-2.0), aws/aws-security-services-best-practices (MIT-0), and AWS Security Hub guidance. See ../CREDITS.md -->
@@ -34,7 +34,7 @@ Do not use it as the primary workflow for:
 - Preventive architecture design — use
   [`aws-security-architecture`](../aws-security-architecture).
 - Application vulnerabilities — use [`security-hardening`](../security-hardening)
-  or a dedicated code-security scan. Continuum code-vulnerability and
+  or a dedicated code-security scan. Continuum (formerly AWS Security Agent) code-vulnerability and
   penetration-test findings are application evidence; they do not close CSPM
   controls.
 

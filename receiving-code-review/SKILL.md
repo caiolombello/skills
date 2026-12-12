@@ -90,7 +90,7 @@ Do not mark a review comment resolved without evidence and authority to update t
 
 ## Re-review and convergence
 
-Use the incremental diff, affected dependencies, and unresolved findings after a correction. Carry forward dispositions so rejected/resolved feedback is not reopened without new evidence. Do not widen scope to chase historical bugs. Follow the bounded corrective loop in [`code-review`](../code-review/SKILL.md): one pass may suffice; after three corrective rounds without convergence, reassess rather than continuing automatically. Ending the loop does not clear a blocker.
+Use the incremental diff, affected dependencies, and unresolved findings after a correction. Carry forward dispositions so rejected/resolved feedback is not reopened without new evidence. Do not widen scope to chase historical bugs. Follow the bounded corrective loop in [`code-review`](../code-review/SKILL.md): one pass may suffice, and ending the loop does not clear a blocker.
 
 ## 6. Respond to reviewers
 

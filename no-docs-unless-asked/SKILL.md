@@ -22,7 +22,7 @@ Documentation files include, but are not limited to:
 - `POSTMORTEM.md`, incident reports
 - "Summary of changes" files handed to the user as a deliverable
 
-This applies to suggesting creation as well. Do not offer to create a README "if it would help" when the task was to fix a bug.
+Do not push for creation either: do not repeatedly offer a README "if it would help" while fixing a bug. The only allowed form is the single, brief mention described in "If you think this skill is wrong for the task".
 
 ## What is allowed
 
@@ -82,23 +82,20 @@ Write one only if asked. If the change is genuinely hard to review without a dia
 
 Leave it that way unless asked.
 
-## Safe responses when tempted
+## Where it goes instead
 
-- **Tempted to add a top-level README** because the repo doesn't have one: do not. Not your call.
-- **Tempted to add `CONTRIBUTING.md`** because you noticed the repo lacks one: do not.
-- **Tempted to add `SECURITY.md`** because you fixed a vulnerability: update the fix, note the security implication in the PR body, do not create a file.
-- **Tempted to add `MIGRATION.md`** because your change is breaking: put migration notes in the PR body and release notes.
-- **Tempted to add `docs/<feature>.md`** because the feature is interesting: comment the code, do not write a doc.
+- Breaking change or security fix: the PR body and release notes, not `MIGRATION.md` or `SECURITY.md`.
+- Interesting feature: code comments, not `docs/<feature>.md`.
 
 ## If you think this skill is wrong for the task
 
 If the task genuinely requires new documentation (e.g., the user asked for an "onboarding doc"), then by definition it was explicitly asked. Proceed normally.
 
-If you believe new docs would help but the user did not ask, **say so in your reply and let the user decide** — do not create the file unilaterally:
+If you believe new docs would help and the gap matters to the task at hand, **mention it once, in one short sentence at the end of your reply, and let the user decide**. Do not create the file, and do not repeat the offer:
 
-> "I noticed this repo has no README. Want me to add one?"
+> "This repo has no README; say so if you want me to add one."
 
-Then wait for a yes.
+Do not raise it at all when the gap is unrelated to the task. Wait for an explicit yes before creating anything.
 
 ## Pre-flight before creating any `.md` file
 

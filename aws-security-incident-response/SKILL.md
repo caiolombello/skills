@@ -1,6 +1,6 @@
 ---
 name: aws-security-incident-response
-description: Lead AWS-specific security incident response for GuardDuty or suspected compromise of IAM, root, keys, EC2, containers, S3, or data. Preserve evidence, scope impact, contain with approval, eradicate, recover, and improve detections; not ordinary outages.
+description: Use for GuardDuty findings or suspected compromise of IAM, root, keys, EC2, containers, S3, or data on AWS. Preserve evidence, scope impact, contain with approval, eradicate, recover, and improve detections. Not ordinary outages or posture and enablement questions.
 ---
 
 <!-- Inspired by AWS Security Incident Response guidance, aws/agent-toolkit-for-aws guardrails (Apache-2.0), and aws/aws-security-services-best-practices (MIT-0). See ../CREDITS.md -->
@@ -48,9 +48,10 @@ activity; use [`incident-triage`](../incident-triage) and
 
 Load [`awscli-workflows`](../awscli-workflows) before any AWS CLI use. If a
 credential itself is suspect, do not use that profile even for read-only calls.
-Route AWS infrastructure containment and recovery changes through
-[`terraform-iac-expert`](../terraform-iac-expert). For incident actions outside
-IaC, use the authorized incident procedure and record the action and evidence.
+For containment, use the authorized incident procedure and record each action and
+its evidence; do not wait for an IaC change to stop an active compromise. Reconcile
+the result with IaC/GitOps during eradication (step 7), routing infrastructure
+recovery changes through [`terraform-iac-expert`](../terraform-iac-expert).
 
 ## Response workflow
 

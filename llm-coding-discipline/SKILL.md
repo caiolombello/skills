@@ -8,7 +8,7 @@ description: Use on any non-trivial coding task to block silent assumptions, syc
 
 Confident output is not correct output. These are the disciplines that prevent the failure modes LLMs ship by default: assuming instead of reading, agreeing instead of pushing back, abstracting instead of solving, drifting instead of scoping, claiming instead of verifying.
 
-Apply all six. None is optional. For trivial mechanical work (rename a variable, format a file, run a listed command), use judgment — but in that case you would not be reading this skill.
+Apply all six on any non-trivial task. Skip them only for the mechanical work listed under "When NOT to apply".
 
 ## 1. Surface assumptions before acting
 
@@ -89,17 +89,7 @@ The test: can every changed line be traced back to a requirement? If not, it is 
 
 ## 6. Verify, don't assume. "Seems right" is not done
 
-A task is complete when there is **evidence** it works, not when the code looks plausible.
-
-Evidence is:
-- A passing test that exercises the change.
-- A successful build/compile/typecheck.
-- A command output matching the expected result.
-- A runtime observation (log line, HTTP response, screenshot).
-
-"Seems right" is not evidence. "The code compiles" is weak evidence (compiles ≠ works). "The tests pass" is strong evidence only if the tests actually cover the change.
-
-Before claiming done, state what was verified and what was not. If you could not run the build or tests in this environment, say so explicitly — do not pretend.
+A task is complete when there is **evidence** it works, not when the code looks plausible. Before claiming done, state what was verified and what was not. Evidence rules and the report format live in [`verification-before-completion`](../verification-before-completion).
 
 ## Goal-driven execution
 
@@ -122,23 +112,6 @@ For multi-step tasks, state the plan with verifiable checkpoints:
 
 Strong success criteria let you iterate autonomously. Weak criteria ("make it work") force clarification rounds and encourage fakery.
 
-## Failure modes to avoid
-
-The subtle errors that look like productivity but create cleanup work later:
-
-1. Making wrong assumptions without checking.
-2. Plowing ahead when lost instead of surfacing confusion.
-3. Not surfacing inconsistencies you noticed.
-4. Not presenting tradeoffs on non-obvious decisions.
-5. Being sycophantic ("Of course!") to approaches with clear problems.
-6. Overcomplicating code and APIs.
-7. Modifying code or comments orthogonal to the task.
-8. Removing things you do not fully understand.
-9. Building without a spec because "it's obvious".
-10. Skipping verification because "it looks right".
-11. Inventing library APIs from memory instead of reading the source or pinned docs.
-12. Declaring done when only part of the work is verified.
-
 ## When NOT to apply this skill
 
 Mechanical tasks do not need all six steps:
@@ -156,6 +129,8 @@ This skill is the **baseline posture**. Other skills layer on top:
 
 - `investigate-before-editing` — the "read before write" cousin. This skill says "do not assume"; `investigate-before-editing` tells you how to actually check.
 - `diagnose` — when verification fails, drop into diagnosis.
+- `docs-verified-coding` — do not invent library APIs from memory; check pinned docs or source.
+- `verification-before-completion` — the evidence rules behind "verify, don't assume".
 - `test-driven-development` — the verification discipline, made concrete.
 - `code-review` — adversarial pass after you think you are done.
 - `no-docs-unless-asked` — corollary to "surgical changes" for documentation files.
@@ -169,5 +144,4 @@ Before declaring any non-trivial task complete:
 - [ ] I pushed back on the request where I saw a real problem, or confirmed there was none.
 - [ ] The solution is the minimum code that satisfies the requirement — no speculative abstractions.
 - [ ] Every changed line traces to the requirement; I did not "clean up" unrelated code.
-- [ ] I have concrete evidence the change works (test, build, command output, runtime check).
-- [ ] I reported what was verified and what could not be verified in this environment.
+- [ ] I met the [`verification-before-completion`](../verification-before-completion) bar and reported what was verified and what could not be.
