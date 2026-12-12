@@ -445,6 +445,17 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.transaction(), first)
         self.assertEqual((self.target / "references/test.md").read_text(), "original reference\n")
 
+    def test_journal_temporary_alias_cannot_redirect_a_rollback_write(self):
+        self.run_cli("--apply")
+        tx = self.transaction()
+        victim = self.root / "victim"
+        victim.write_text("precious")
+        (self.state() / "transactions" / (tx + ".json.tmp")).symlink_to(victim)
+        result = self.run_cli("--rollback", tx, "--apply", default=False, success=False)
+        self.assertIn("symlink", result.stderr)
+        self.assertEqual(victim.read_text(), "precious")
+        self.assertTrue((self.target / "SKILL.md").is_file())
+
     def test_old_backup_alias_blocks_only_its_rollback(self):
         self.run_cli("--apply")
         (self.source / "references/test.md").write_text("update")
