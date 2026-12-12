@@ -3,7 +3,7 @@ name: aws-security-architecture
 description: Design and review preventive AWS security architectures across accounts, identity, network, data, logging, and workloads. Use for landing zones, threat models, least privilege, cross-account access, or security architecture decisions; not live incidents or Security Hub finding triage.
 ---
 
-<!-- Inspired by aws/agent-toolkit-for-aws rules and AWS service skills (Apache-2.0). See ../CREDITS.md -->
+<!-- Inspired by aws/agent-toolkit-for-aws rules and AWS service skills (Apache-2.0) and aws/aws-security-services-best-practices (MIT-0). See ../CREDITS.md -->
 
 # AWS Security Architecture
 
@@ -110,6 +110,13 @@ possible:
 Avoid service shopping. Start from the control objective, then choose the
 smallest service set that satisfies it.
 
+For ingress, egress, east-west, DNS, WAF, Network Firewall, DDoS, central
+firewall management, and certificates, read
+[references/network-and-edge-protection.md](references/network-and-edge-protection.md).
+Treat inspection placement (centralized or distributed) as an explicit design
+decision, and verify that no path bypasses the intended layer (direct origin
+access, the VPC Resolver, peering, same-subnet traffic).
+
 ### 5. Design identity and delegation
 
 - Prefer federation and temporary credentials over long-lived access keys.
@@ -129,6 +136,8 @@ Ensure the architecture can answer:
 - Who changed what, in which account and Region, using which session?
 - Can an attacker disable or alter the logs that would investigate them?
 - Where do findings aggregate, who owns them, and how are exceptions reviewed?
+  Rollout and coverage of the detection services themselves are covered in
+  [`aws-security-posture`](../aws-security-posture/references/security-services-operations.md).
 - Can the team isolate credentials, workloads, and data paths without destroying
   evidence?
 - Are backup restore and security incident playbooks tested?

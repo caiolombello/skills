@@ -11,7 +11,8 @@ Rewriting — not vendoring — keeps the library maintainable and self-consiste
 
 Most non-vendored upstream projects used as inspiration are under the MIT
 license. Exceptions are called out explicitly below: AWS Agent Toolkit and the
-Draw.io shape index are Apache-2.0, AI-DLC uses MIT-0, Revenue-Centric Design
+Draw.io shape index are Apache-2.0, AI-DLC and AWS Security Services Best
+Practices use MIT-0, Revenue-Centric Design
 uses custom source-available terms, and the Cole Medin Excalidraw reference had
 no declared license at the reviewed snapshot and was therefore used only for
 high-level concepts. Authoritative standards and government publications used
@@ -200,6 +201,24 @@ service behavior.
 | `aws-security-architecture` | `rules/aws-agent-rules.md`, `aws-iam`, `setting-up-cloudtrail-multi-region`, `securing-s3-buckets` |
 | `aws-security-posture` | audit/remediation workflow constraints, current-state verification, postcheck discipline |
 | `aws-security-incident-response` | agent recommendation non-execution guardrail; AWS incident-response documentation is the primary workflow source |
+
+### [aws/aws-security-services-best-practices](https://github.com/aws/aws-security-services-best-practices) — MIT-0
+
+Copyright Amazon.com, Inc. or its affiliates.
+Review snapshot: `11dcf73` (2026-12-11), published at
+<https://aws.github.io/aws-security-services-best-practices/>.
+
+The guide covers deploying and operationalizing AWS security services. We
+distilled its decision rules, rollout sequences, coverage gaps, noise-reduction
+and automation cautions, and cost drivers into rewritten reference files. We do
+not vendor its pages, Terraform/CloudFormation, Lambda samples, Suricata rule
+libraries, or pricing figures; current AWS documentation remains authoritative.
+
+| Our skill | Upstream guides | Local reference |
+|-----------|-----------------|-----------------|
+| `aws-security-posture` | `security-hub`, `security-hub-cspm`, `guardduty`, `detective`, `security-lake`, `inspector`, `macie`, `access-analyzer`, `continuum`, `security-agent` | `references/security-services-operations.md` |
+| `aws-security-incident-response` | `guardduty`, `detective`, `security-lake`, `security-hub` (operationalize findings), `access-analyzer`, `macie` | `references/detection-and-investigation-services.md` |
+| `aws-security-architecture` | `firewall-overview`, `waf`, `network-firewall`, `dns-firewall`, `network-security-manager`, `certificate-services` | `references/network-and-edge-protection.md` |
 
 ### [awslabs/aidlc-workflows](https://github.com/awslabs/aidlc-workflows) — MIT-0
 

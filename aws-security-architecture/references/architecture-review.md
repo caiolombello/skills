@@ -73,6 +73,9 @@ Evidence examples:
 - Log flows where the evidence value justifies cost and retention.
 - Model exfiltration paths, including DNS, allowed SaaS endpoints, and
   cross-account resource sharing.
+- Use [network-and-edge-protection.md](network-and-edge-protection.md) for
+  control-layer choice, WAF, Network Firewall, DNS Firewall, central
+  management, and certificate design.
 
 Evidence examples:
 
@@ -181,3 +184,4 @@ Use one row per recommendation:
 - [AWS Organizations security best practices](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_best-practices.html)
 - [AWS data protection guidance](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/data-protection.html)
 - [AWS incident response guidance](https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/incident-response.html)
+- [AWS Security Services Best Practices](https://aws.github.io/aws-security-services-best-practices/)
