@@ -119,6 +119,33 @@ class FrontendToolTests(unittest.TestCase):
                                  cwd=self.root, env=env, capture_output=True, text=True)
         self.assertEqual(outside.returncode, 2)
 
+    def test_lint_changed_ignores_user_diff_config_and_odd_names(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        repo = self.root / "repo"
+        (repo / "sub").mkdir(parents=True)
+        git = lambda *a: hermetic_git.git(repo, *a, root=self.root)
+        git("init", "-q")
+        # Settings a developer may have globally; they change the diff header format.
+        for key, value in (("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),
+                           ("diff.relative", "true"), ("core.quotePath", "true")):
+            git("config", key, value)
+        names = ["Legacy.tsx", "sub/my file.tsx", "sub/café.tsx", 'sub/say "hi".tsx']
+        for name in names:
+            (repo / name).write_text('<img src="/legacy.png" />\n')
+        git("add", ".")
+        git("commit", "-q", "-m", "legacy")
+        for name in names:
+            (repo / name).write_text('<img src="/legacy.png" />\n<a href="#">x</a>\n')
+        result = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), "..", "--changed", "--format", "json"],
+                                cwd=repo / "sub", env=hermetic_git.git_env(self.root),
+                                capture_output=True, text=True)
+        report = json.loads(result.stdout)
+        self.assertEqual({f["rule"] for f in report["findings"]}, {"dead-link"}, report)
+        located = {(repo / "sub" / loc["path"]).resolve() for f in report["findings"] for loc in f["locations"]}
+        self.assertEqual(located, {(repo / name).resolve() for name in names})
+        self.assertEqual(report["hiddenPreexisting"], len(names))
+
     def test_contrast_cli(self):
         def run(*pair):
             return subprocess.run([sys.executable, str(SCRIPTS / "contrast.py"), *pair], capture_output=True, text=True)
