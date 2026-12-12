@@ -183,7 +183,7 @@ board or report appear healthier.
 
 ## Required output
 
-Lead with:
+For a full review, lead with the items below; for a single card or question, scale down to the items that apply.
 
 1. `Delivery snapshot` — goal, board, active work, and confidence.
 2. `Blockers/decisions` — owner, impact, and required date.

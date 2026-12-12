@@ -161,7 +161,7 @@ outcome review.
 
 ## Required output
 
-Lead with:
+For a full review, lead with the items below; for a single card or question, scale down to the items that apply.
 
 1. `Decision snapshot` — decision, owner, deadline, and current recommendation.
 2. `Outcome` — target user, problem, measure, baseline/target, and guardrails.
