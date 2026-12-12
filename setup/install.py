@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import sys
 import uuid
@@ -22,9 +23,70 @@ PROVIDERS = {
 }
 REPO = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Two rules, on purpose.
+#
+# Source trees (the checkout, the generated bundle): anything with these names is
+# development residue and never payload, so it is not copied or fingerprinted.
+IGNORED_NAMES = ("__pycache__", ".DS_Store", "node_modules")
+IGNORED_SUFFIXES = (".pyc",)
+IGNORE = shutil.ignore_patterns(*IGNORED_NAMES, *("*" + s for s in IGNORED_SUFFIXES))
+# Installed copies: only what merely running a skill creates is tolerated, so
+# normal use cannot block updates or rollback. Everything else found there,
+# including node_modules or a stray *.pyc, is the user's content: it counts as a
+# local edit, blocks the operation and is preserved. Backups are always complete.
+CACHE_DIR, CACHE_SUFFIX, OS_METADATA = "__pycache__", ".pyc", ".DS_Store"
 
 
-def fingerprint(path):
+def ignored(name):
+    """Source rule: True for a file or folder name that is never payload."""
+    return name in IGNORED_NAMES or name.endswith(IGNORED_SUFFIXES)
+
+
+def cache(child):
+    """Installed-copy rule: an interpreter cache folder holding only *.pyc, or .DS_Store."""
+    if child.is_symlink():
+        return False
+    if child.name == OS_METADATA:
+        return child.is_file()
+    if child.name == CACHE_DIR and child.is_dir():
+        return all(entry.name.endswith(CACHE_SUFFIX) and entry.is_file() and not entry.is_symlink()
+                   for entry in child.iterdir())
+    return False
+
+
+def walk(path, source=False):
+    """Yield descendants without following symlinks; skip non-payload (see rules above)."""
+    for child in sorted(path.iterdir()):
+        if ignored(child.name) if source else cache(child):
+            continue
+        yield child
+        if child.is_dir() and not child.is_symlink():
+            yield from walk(child, source)
+
+
+def normalize(snapshot):
+    """Apply the installed-copy rule to a recorded snapshot (records may predate it)."""
+    if not (isinstance(snapshot, dict) and snapshot.get("kind") == "directory"
+            and isinstance(snapshot.get("files"), dict)):
+        return snapshot
+    files = snapshot["files"]
+    regular = lambda entry: isinstance(entry, dict) and "sha256" in entry
+    drop = set()
+    for name, entry in files.items():
+        if not isinstance(name, str):
+            continue
+        last = name.rsplit("/", 1)[-1]
+        if last == OS_METADATA and regular(entry):
+            drop.add(name)
+        elif last == CACHE_DIR and isinstance(entry, dict) and entry.get("directory"):
+            inside = [key for key in files if isinstance(key, str) and key.startswith(name + "/")]
+            if all("/" not in key[len(name) + 1:] and key.endswith(CACHE_SUFFIX) and regular(files[key])
+                   for key in inside):
+                drop.update([name, *inside])
+    return dict(snapshot, files={name: entry for name, entry in files.items() if name not in drop})
+
+
+def fingerprint(path, source=False):
     """Snapshot a tree without following symlinks (including broken links)."""
     if path.is_symlink():
         return {"kind": "symlink", "target": os.readlink(path)}
@@ -33,7 +95,7 @@ def fingerprint(path):
     if not path.is_dir():
         return {"kind": "file", "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     files = {}
-    for child in sorted(path.rglob("*")):
+    for child in walk(path, source):
         rel = child.relative_to(path).as_posix()
         if child.is_symlink():
             files[rel] = {"link": os.readlink(child)}
@@ -70,25 +132,39 @@ def bounded(path, home):
     return resolved
 
 
-def check_state_paths(state):
-    # Refuse aliases in state ancestors and descendants, including temporary files.
+def check_state_paths(state, journal=None):
+    """Refuse aliases on state paths this run can read or write.
+
+    Checks ancestors, top-level state entries (installed.json, its temporary file,
+    lock, backups, transactions) and, for a rollback, only that transaction's
+    journal and backup tree, so the cost does not grow with backup history.
+    """
     for path in [state, *state.parents]:
         if path.is_symlink():
             raise ValueError(f"State path contains symlink: {path}")
-    if state.exists():
-        for path in state.rglob("*"):
-            if path.is_symlink():
-                raise ValueError(f"State contains symlink: {path}")
+    if not state.exists():
+        return
+    paths = list(state.iterdir())
+    if journal:
+        name = journal + ".json"
+        backup = state / "backups" / journal
+        paths += [state / "transactions" / name, state / "transactions" / (name + ".tmp"), backup]
+        if backup.is_dir() and not backup.is_symlink():
+            paths += list(backup.rglob("*"))
+    for path in paths:
+        if path.is_symlink():
+            raise ValueError(f"State contains symlink: {path}")
 
 
-def native_target(value, home):
+def native_target(value, home, strict=True):
+    """Validate a recorded target; strict also requires its root to be unaliased now."""
     if not isinstance(value, str):
         raise ValueError("Invalid target")
     target = Path(value)
     if (not target.is_absolute() or str(target) != value or
             not NAME.fullmatch(target.name) or
             target.parent not in {home / p for p in PROVIDERS.values()} or
-            bounded(target.parent, home) != target.parent):
+            (strict and bounded(target.parent, home) != target.parent)):
         raise ValueError(f"Invalid native skill target: {value}")
     return target
 
@@ -116,8 +192,18 @@ def load_installed(state, home):
     if not isinstance(installed, dict):
         raise ValueError("Invalid installed state: expected object")
     for target, owner in installed.items():
-        native_target(target, home)
+        # Shape only: a provider root that later became an alias must not block
+        # unrelated operations. Targets an operation touches are checked strictly.
+        path = native_target(target, home, strict=False)
         check_owner(owner)
+        owner["fingerprint"] = normalize(owner["fingerprint"])
+        try:
+            aliased = bounded(path.parent, home) != path.parent
+        except ValueError:
+            aliased = True
+        if aliased:
+            print(f"warning: ownership record kept but not used; provider root is now an alias: {target}",
+                  file=sys.stderr)
     return installed
 
 
@@ -138,7 +224,7 @@ def selection(args):
         source = REPO / name
         if source.is_symlink() or not (source / "SKILL.md").is_file():
             raise ValueError(f"Missing ordinary source skill: {name}")
-        snapshot = fingerprint(source)
+        snapshot = fingerprint(source, source=True)
         if any("link" in value for value in snapshot["files"].values()):
             raise ValueError(f"Source contains symlinks; inspect separately: {name}")
         sources.append((name, source, snapshot))
@@ -165,7 +251,10 @@ def plan(args, home, state):
             seen.add(key)
             before = fingerprint(target)
             managed = installed.get(key)
-            if managed:
+            if managed and before["kind"] == "absent":
+                # Deleted by hand: no user content is at risk, so install again.
+                action = "install"
+            elif managed:
                 if before != managed["fingerprint"]:
                     raise ValueError(f"Managed destination changed locally; preserve it: {target}")
                 action = "unchanged" if before == after else "update"
@@ -257,14 +346,19 @@ def rollback(journal, state, home, apply):
         if str(target) in seen or op["backup"] != str(index) or op["phase"] not in {"ready", "publishing", "restoring"}:
             raise ValueError("Invalid transaction paths or phase")
         seen.add(str(target))
-        if op["source"] != str(REPO / target.name):
+        # Rollback restores from backups, never from the source, so the journal
+        # stays valid after the checkout is moved or used from another clone.
+        if not isinstance(op["source"], str) or Path(op["source"]).name != target.name:
             raise ValueError("Invalid transaction source")
         check_snapshot(op["before"], absent=True)
         check_snapshot(op["after"])
+        op["before"], op["after"] = normalize(op["before"]), normalize(op["after"])
         previous = op["previous_record"]
         if previous is not None:
             check_owner(previous)
-        if (op["action"] == "install" and (op["before"] != {"kind": "absent"} or previous is not None)) or (op["action"] == "update" and (previous is None or previous["fingerprint"] != op["before"])) or op["action"] not in {"install", "update"}:
+            previous["fingerprint"] = normalize(previous["fingerprint"])
+        # An install may carry the record of a managed copy that was deleted by hand.
+        if (op["action"] == "install" and op["before"] != {"kind": "absent"}) or (op["action"] == "update" and (previous is None or previous["fingerprint"] != op["before"])) or op["action"] not in {"install", "update"}:
             raise ValueError("Inconsistent transaction operation")
         owner = installed.get(str(target))
         after_owner = {"fingerprint": op["after"], "transaction": journal}
@@ -304,18 +398,40 @@ def install(operations, installed, state):
         print("No changes; already installed or linked.")
         return
     transaction = uuid.uuid4().hex
+    # Printed before the first write so an interrupted run can be recovered.
+    print(f"Transaction: {transaction}", flush=True)
+    journal = state / "transactions" / (transaction + ".json")
+    try:
+        apply_transaction(transaction, changes, installed, state, journal)
+    except KeyboardInterrupt:
+        if journal.exists():
+            home = state.parents[2]
+            selected = "" if home == Path.home().resolve() else f" --home {shlex.quote(str(home))}"
+            print(f"Interrupted during transaction {transaction}. Preview recovery with:\n"
+                  f"  python3 setup/install.py{selected} --rollback {transaction}\n"
+                  "then add --apply to restore the previous state. If the preview refuses because a\n"
+                  "destination was left half-written, its previous content is intact under\n"
+                  f"  {state / 'backups' / transaction}", file=sys.stderr)
+        else:
+            print("Interrupted before any destination changed; no recovery needed. "
+                  f"Remove {state / 'backups' / transaction} if it exists.", file=sys.stderr)
+        raise
+    print(f"Applied transaction: {transaction}")
+
+
+def apply_transaction(transaction, changes, installed, state, journal):
     backup_root = state / "backups" / transaction
     backup_root.mkdir(parents=True)
     record = {"status": "prepared", "operations": []}
-    journal = state / "transactions" / (transaction + ".json")
     journal.parent.mkdir(parents=True, exist_ok=True)
     # Back up and verify every operation before the first destination write.
     for index, op in enumerate(changes):
         target = Path(op["target"])
-        if fingerprint(target) != op["before"] or fingerprint(Path(op["source"])) != op["after"]:
+        if fingerprint(target) != op["before"] or fingerprint(Path(op["source"]), source=True) != op["after"]:
             raise ValueError("Source or destination changed during planning; rerun")
         op = dict(op, phase="ready", backup=str(index), previous_record=installed.get(str(target)))
         if op["before"]["kind"] != "absent":
+            # Complete copy: whatever is in the destination can be restored.
             shutil.copytree(target, backup_root / str(index))
         record["operations"].append(op)
     save_json(journal, record)
@@ -327,7 +443,7 @@ def install(operations, installed, state):
                 raise ValueError(f"Destination changed during transaction: {target}")
             target.parent.mkdir(parents=True, exist_ok=True)
             staged = backup_root / ("staged-" + op["backup"])
-            shutil.copytree(op["source"], staged)
+            shutil.copytree(op["source"], staged, ignore=IGNORE)
             if fingerprint(staged) != op["after"]:
                 raise ValueError("Source changed during copy; rerun")
             op["phase"] = "publishing"
@@ -343,7 +459,6 @@ def install(operations, installed, state):
         # Reuse the recoverable rollback path, including atomic publication.
         rollback(transaction, state, state.parents[2], True)
         raise
-    print(f"Applied transaction: {transaction}")
 
 
 def main():
@@ -367,7 +482,7 @@ def main():
     lock = state / "lock"
     locked = False
     try:
-        check_state_paths(state)
+        check_state_paths(state, args.rollback)
         if args.apply:
             state.mkdir(parents=True, exist_ok=True)
             lock.mkdir()  # Concurrent apply/rollback must not share a transaction.
@@ -384,6 +499,9 @@ def main():
                 print("Dry-run; nothing written. Add --apply after reviewing.")
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         parser.exit(1, f"{exc}\n")
+    except KeyboardInterrupt:
+        parser.exit(130, "Interrupted. Run the same --rollback command again to finish recovery.\n"
+                    if args.rollback else "Interrupted.\n")
     finally:
         if locked:
             lock.rmdir()

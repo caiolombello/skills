@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+import hermetic_git
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "frontend-design/scripts"
 
@@ -99,8 +101,8 @@ class FrontendToolTests(unittest.TestCase):
             self.skipTest("git unavailable")
         repo = self.root / "repo"
         repo.mkdir()
-        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a],
-                                        cwd=repo, check=True, capture_output=True)
+        git = lambda *a: hermetic_git.git(repo, *a, root=self.root)
+        env = hermetic_git.git_env(self.root)
         git("init", "-q")
         (repo / "Legacy.tsx").write_text('<img src="/legacy.png" />\n')
         git("add", ".")
@@ -108,14 +110,63 @@ class FrontendToolTests(unittest.TestCase):
         (repo / "Legacy.tsx").write_text('<img src="/legacy.png" />\n<a href="#">x</a>\n')
         (repo / "New.tsx").write_text("export const A = () => <div onClick={go}><h3>Card</h3></div>;\n")
         result = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), ".", "--changed", "--format", "json"],
-                                cwd=repo, capture_output=True, text=True)
+                                cwd=repo, env=env, capture_output=True, text=True)
         report = json.loads(result.stdout)
         rules = {f["rule"] for f in report["findings"]}
         self.assertEqual(rules, {"fake-control", "dead-link"}, report)
         self.assertEqual(report["hiddenPreexisting"], 1)
         outside = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), ".", "--changed"],
-                                 cwd=self.root, capture_output=True, text=True)
+                                 cwd=self.root, env=env, capture_output=True, text=True)
         self.assertEqual(outside.returncode, 2)
+
+    def test_lint_changed_ignores_user_diff_config_and_odd_names(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        repo = self.root / "repo"
+        (repo / "sub").mkdir(parents=True)
+        git = lambda *a: hermetic_git.git(repo, *a, root=self.root)
+        git("init", "-q")
+        # Settings a developer may have globally; they change the diff header format.
+        for key, value in (("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),
+                           ("diff.relative", "true"), ("core.quotePath", "true")):
+            git("config", key, value)
+        names = ["Legacy.tsx", "sub/my file.tsx", "sub/café.tsx", 'sub/say "hi".tsx']
+        for name in names:
+            (repo / name).write_text('<img src="/legacy.png" />\n')
+        git("add", ".")
+        git("commit", "-q", "-m", "legacy")
+        for name in names:
+            (repo / name).write_text('<img src="/legacy.png" />\n<a href="#">x</a>\n')
+        # An added line starting with "++ " looks like a "+++ " header inside a hunk.
+        (repo / "Legacy.tsx").write_text('<img src="/legacy.png" />\n<a href="#">x</a>\n++ counter;\n')
+        result = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), "..", "--changed", "--format", "json"],
+                                cwd=repo / "sub", env=hermetic_git.git_env(self.root),
+                                capture_output=True, text=True)
+        report = json.loads(result.stdout)
+        self.assertEqual({f["rule"] for f in report["findings"]}, {"dead-link"}, report)
+        located = {(repo / "sub" / loc["path"]).resolve() for f in report["findings"] for loc in f["locations"]}
+        self.assertEqual(located, {(repo / name).resolve() for name in names})
+        self.assertEqual(report["hiddenPreexisting"], len(names))
+
+    def test_lint_changed_treats_control_characters_as_line_content(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        repo = self.root / "repo"
+        repo.mkdir()
+        git = lambda *a: hermetic_git.git(repo, *a, root=self.root)
+        git("init", "-q")
+        lines = [f"<p>line {number}</p>\n" for number in range(12)]
+        (repo / "Page.tsx").write_text("".join(lines))
+        git("add", ".")
+        git("commit", "-q", "-m", "base")
+        # A form feed is not a line break: text after it must not be read as a diff header.
+        lines[1] = "<p>a\x0cdiff --git a/z b/z\x0c+++ b/z.html</p>\n"
+        lines[10] = '<a href="#">x</a>\n'
+        (repo / "Page.tsx").write_text("".join(lines))
+        result = subprocess.run([sys.executable, str(SCRIPTS / "ui_lint.py"), ".", "--changed", "--format", "json"],
+                                cwd=repo, env=hermetic_git.git_env(self.root), capture_output=True, text=True)
+        report = json.loads(result.stdout)
+        self.assertEqual({f["rule"] for f in report["findings"]}, {"dead-link"}, report)
 
     def test_contrast_cli(self):
         def run(*pair):

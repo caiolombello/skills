@@ -1,6 +1,7 @@
 # Provider setup
 
-Reviewed against official documentation on 2026-10-02. Install only the skills
+Reviewed against official documentation on 2026-10-02; client versions named
+below are a snapshot from that review, not the current releases. Install only the skills
 you need. This setup copies skills or exposes the optional frontend plugin;
 it does not install providers, run hooks, configure models, change permissions,
 or grant connector access. Python 3.9+ and Git are the only prerequisites for
@@ -50,8 +51,13 @@ Doctor checks source frontmatter, public profile entries and inline Markdown
 local links outside fenced examples, plus scenario shape, unique IDs and fixture
 paths in the maintained evaluation datasets. It does not resolve prose/code paths,
 reference-style Markdown links, remote URLs or heading anchors. Missing local
-references are warnings because some target optional/private skills. `--strict`
-also fails on warnings; default exit codes are 0 for no blocking errors, 1 for
+references are warnings because some target optional/private skills. In a git
+checkout, skill folders matched by `.gitignore` or `.git/info/exclude` (not the
+user's global excludes) are private: doctor validates them and lists them
+separately, but they are not part of the public skill set, profiles or catalog,
+and a public link into one is reported like a missing target, as in CI.
+`node_modules`, `__pycache__`, `*.pyc` and `.DS_Store` inside a source skill are
+ignored. A checkout that git cannot inspect is an error rather than a guess. `--strict` also fails on warnings; default exit codes are 0 for no blocking errors, 1 for
 findings with errors, and 2 for invalid invocation or an unreadable root.
 
 `--installed` explicitly opts into known local provider roots and installer
@@ -72,7 +78,8 @@ python3 -B setup/build_catalog.py --apply
 
 The default checks freshness and never writes. The generated catalog contains
 public source metadata, profiles and scenario links, with no local paths,
-credentials, private manifests, client-version claims or activation guarantees.
+credentials, private manifests, gitignored skills, client-version claims or
+activation guarantees.
 
 | Provider / local surface | `--provider` | Native destination | Official reference |
 |---|---|---|---|
@@ -107,14 +114,19 @@ python3 setup/install.py --provider codex --manifest install-manifests/frontend.
 python3 setup/install.py --provider codex --manifest install-manifests/frontend.txt --apply
 ```
 
-Updates compare complete source trees with managed installed snapshots. No-op
-reruns produce no new transaction. A changed copy is backed up before replacing
+Updates compare complete source trees with managed installed snapshots.
+`__pycache__`, `*.pyc`, `.DS_Store` and `node_modules` in the source are never
+copied. In an installed copy, only what running a skill creates is tolerated
+(`__pycache__` folders holding only `*.pyc`, and `.DS_Store`); anything else
+there, `node_modules` included, counts as a local edit and is preserved.
+No-op reruns produce no new transaction. A managed copy deleted by hand is
+installed again. A changed copy is backed up before replacing
 it. State, backups and transaction journals are in
 `~/.local/state/caiolombello-skills/`; do not remove this directory until you no
 longer need rollback. Source-checkout symlinks update with the checkout, outside
 the copy installer's transaction history.
 
-Use the transaction ID printed by an applied install:
+Use the transaction ID that `--apply` prints before its first write:
 
 ```sh
 python3 setup/install.py --rollback TRANSACTION_ID
@@ -124,7 +136,11 @@ python3 setup/install.py --rollback TRANSACTION_ID --apply
 Preview precedes restoration. Rollback verifies current content and backups,
 refuses to overwrite edits, and restores only that transaction's destinations.
 Undo later transactions first. Empty provider directories and backup history
-remain. If a process was killed, inspect journals with `status: prepared` and
+remain. Rollback restores from backups, so it also works from another clone or
+after moving the checkout. Ctrl-C during `--apply` prints the recovery command.
+An ownership record whose provider root later became an alias is kept and
+reported as a warning; it does not block other skills or providers.
+If a process was killed, inspect journals with `status: prepared` and
 use that journal's filename ID for recovery; restore only destinations still
 matching the recorded before/after snapshot, or absent during a recorded
 publishing phase with an intact verified backup. Recovery reconciles ownership
@@ -201,8 +217,8 @@ claude plugin install caio-frontend@caio-skills
 Invoke `/caio-frontend:frontend-design` in Claude. Update with the provider's
 marketplace/update mechanism rather than the copy installer's rollback.
 
-Codex CLI 0.159.0 advertises these native commands (availability differs across
-surfaces/versions):
+At that review, Codex CLI 0.159.0 advertised these native commands (availability
+differs across surfaces/versions; check `codex plugin --help` on yours):
 
 ```sh
 codex plugin marketplace add caiolombello/skills
@@ -270,9 +286,9 @@ are not available in this executor; the compatible shape was checked against
 official documentation and coordinator-provided skill guidance. Portable
 manifest/schema fields and local paths are inspected, but Codex/Cursor/Kiro
 runtime activation has not been certified. Codex's native catalog query returned
-no available entries, so it did not confirm discovery. Claude 2.1.284 passed
+no available entries, so it did not confirm discovery. At that review, Claude 2.1.284 passed
 strict package and marketplace validation and completed native marketplace
-add/install/list in an isolated `CLAUDE_CONFIG_DIR`; version 0.1.0 was enabled
+add/install/list in an isolated `CLAUDE_CONFIG_DIR`; package version 0.1.0 (current at the time) was enabled
 and its cached skill payload matched the reviewed bundle. No model was launched
 and no real provider account configuration was changed.
 Linux filesystem behavior was tested; Windows, remote/cloud and device UI were

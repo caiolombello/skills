@@ -22,8 +22,8 @@ class MarkdownToAdfTests(unittest.TestCase):
             "## Objetivo\n\n"
             "Atualizar **todos os repositórios** na branch `main`.\n\n"
             "**Repositórios ativos:**\n"
-            "- AngularWorkingOps\n"
-            "- BackendServelessWorkingOps (Lambdas)\n"
+            "- web-frontend\n"
+            "- serverless-backend (Lambdas)\n"
         )
 
         self.assertEqual(doc["type"], "doc")

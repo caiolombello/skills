@@ -19,7 +19,8 @@ def cell(text):
 
 
 def render(repo):
-    report = diagnose(repo)
+    # Public skills only: gitignored (private) folders never reach the catalog.
+    report = diagnose(repo, private=False)
     errors = [item for item in report["findings"] if item["level"] == "error"]
     if errors:
         raise ValueError("invalid source; run setup/doctor.py for details")

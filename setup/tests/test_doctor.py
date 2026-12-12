@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+import hermetic_git
+
 SETUP = Path(__file__).resolve().parents[1]
 
 
@@ -39,7 +41,7 @@ class DoctorTests(unittest.TestCase):
         result = subprocess.run([
             sys.executable, str(SETUP / "doctor.py"), "--repo", str(self.repo),
             "--home", str(self.home), "--format", "json", *args,
-        ], capture_output=True, text=True)
+        ], capture_output=True, text=True, env=hermetic_git.git_env(self.root))
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         self.assertEqual(snapshot(self.root), before, "diagnosis changed fixture files")
         return json.loads(result.stdout)
@@ -151,6 +153,77 @@ class DoctorTests(unittest.TestCase):
     def test_nonstring_yaml_key_is_a_finding_not_a_crash(self):
         (self.skill / "SKILL.md").write_text(self.metadata.replace("\n---\n", "\n7: extra\n---\n"))
         self.assertEqual(self.run_cli(code=1)["findings"][0]["code"], "metadata")
+
+
+    def private_fixture(self):
+        hermetic_git.git(self.repo, "init", "-q", root=self.root)
+        (self.repo / ".gitignore").write_text("private-skill/\n")
+        private = self.repo / "private-skill"
+        private.mkdir()
+        (private / "SKILL.md").write_text(self.metadata.replace("demo-skill", "private-skill"))
+        (self.skill / "SKILL.md").write_text(self.metadata + "\n[private](../private-skill/SKILL.md)\n")
+        return private
+
+    def test_gitignored_skill_is_validated_but_not_public(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        private = self.private_fixture()
+        local = self.run_cli()
+        self.assertEqual(local["skills"], ["demo-skill"])
+        self.assertEqual(local["private"], ["private-skill"])
+        # A public link to a private folder is the same finding as in a checkout without it.
+        shutil.rmtree(private)
+        published = self.run_cli()
+        self.assertEqual(published["private"], [])
+        strip = lambda report: [(f["level"], f["code"], f["message"]) for f in report["findings"]]
+        self.assertEqual(strip(local), strip(published))
+        self.assertEqual(strip(local), [("warning", "reference",
+                                         "line 6: unavailable local target: ../private-skill/SKILL.md")])
+
+    def test_public_profile_cannot_select_private_skill(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        private = self.private_fixture()
+        (self.repo / "install-manifests").mkdir()
+        (self.repo / "install-manifests/review.txt").write_text("private-skill\n")
+        errors = lambda report: {(f["code"], Path(f["path"]).name)
+                                 for f in report["findings"] if f["level"] == "error"}
+        self.assertEqual(errors(self.run_cli(code=1)), {("manifest", "review.txt")})
+        # Private skills are still validated locally.
+        (private / "SKILL.md").write_text("---\nname: wrong\n---\n")
+        self.assertEqual(errors(self.run_cli(code=1)),
+                         {("manifest", "review.txt"), ("metadata", "private-skill")})
+
+    def test_generated_folders_are_not_payload(self):
+        modules = self.skill / "node_modules"
+        (modules / ".bin").mkdir(parents=True)
+        (modules / ".bin/tool").symlink_to(self.root / "absent")
+        (modules / "README.md").write_text("[missing](nowhere.md)\n")
+        (self.skill / "__pycache__").mkdir()
+        (self.skill / "__pycache__/mod.cpython-39.pyc").write_bytes(b"cache")
+        report = self.run_cli()
+        self.assertEqual(report["findings"], [])
+
+    def test_installed_copy_with_caches_matches_old_record(self):
+        target = self.home / ".agents/skills/demo-skill"
+        target.parent.mkdir(parents=True)
+        shutil.copytree(self.skill, target)
+        sys.path.insert(0, str(SETUP))
+        try:
+            from install import fingerprint
+            owned = fingerprint(target)
+        finally:
+            sys.path.pop(0)
+        # Records written before cache filtering may list cache entries.
+        owned["files"]["__pycache__"] = {"directory": True}
+        (target / "__pycache__").mkdir()
+        (target / "__pycache__/mod.cpython-39.pyc").write_bytes(b"cache")
+        (target / ".DS_Store").write_bytes(b"finder")
+        state = self.home / ".local/state/caiolombello-skills"
+        state.mkdir(parents=True)
+        (state / "installed.json").write_text(json.dumps({str(target): {"fingerprint": owned}}))
+        report = self.run_cli("--installed", "--provider", "codex")
+        self.assertEqual(report["installed"][0]["status"], "matching-copy")
 
 
 if __name__ == "__main__":

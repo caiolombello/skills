@@ -1,6 +1,8 @@
 """Read source metadata without importing or executing skill payloads."""
+import os
 import re
 from pathlib import Path
+import subprocess
 
 import yaml
 
@@ -8,9 +10,46 @@ NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FIELDS = {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
 
 
-def source_skills(repo):
-    return [p for p in sorted(repo.iterdir()) if not p.name.startswith(".")
-            and (p / "SKILL.md").exists()]
+def git_ignored(repo, names):
+    """Top-level folder names in ``repo`` that git ignores; None outside a git work tree.
+
+    The user's global excludes file is disabled so local results match CI;
+    .gitignore and .git/info/exclude still apply. Both the folder and its SKILL.md
+    are asked about, so patterns such as ``name/*`` or ``/name/**`` count as well.
+    A checkout that git cannot inspect is an error: a private skill must never be
+    treated as public because the question could not be answered.
+    """
+    if not names:
+        return set()
+
+    def git(*args, **options):
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, **options)
+    try:
+        inside = git("rev-parse", "--is-inside-work-tree")
+    except OSError:
+        inside = None
+    if inside is None or inside.returncode or inside.stdout.strip() != "true":
+        if (repo / ".git").exists():
+            raise ValueError(f"git cannot inspect {repo}; gitignored (private) skills cannot be told apart")
+        return None
+    paths = [path for name in names for path in (name, name + "/SKILL.md")]
+    result = git("-c", "core.excludesFile=" + os.devnull, "check-ignore", "-z", "--stdin",
+                 input="\0".join(paths) + "\0")
+    # check-ignore exits 1 when nothing is ignored; anything else must not pass silently.
+    if result.returncode not in (0, 1):
+        raise ValueError("git check-ignore failed: " + result.stderr.strip())
+    return {path.split("/", 1)[0] for path in result.stdout.split("\0") if path}
+
+
+def source_skills(repo, public=True):
+    """Skill folders at the repository top; public excludes gitignored (private) folders."""
+    skills = [p for p in sorted(repo.iterdir()) if not p.name.startswith(".")
+              and (p / "SKILL.md").exists()]
+    if public:
+        hidden = git_ignored(repo, [p.name for p in skills])
+        if hidden:
+            skills = [p for p in skills if p.name not in hidden]
+    return skills
 
 
 def metadata(skill):

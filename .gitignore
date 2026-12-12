@@ -10,6 +10,9 @@ __pycache__/
 *.pyc
 .venv/
 
+# Node
+node_modules/
+
 # Secrets (defense in depth)
 .env
 .env.*

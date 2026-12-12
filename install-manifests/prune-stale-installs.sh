@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # Remove ONLY symlinks that point into this skills repo and are NOT in the
 # keep manifests. Preserves real directories and external skills.
+# Keep manifests: every install-manifests/*.txt except *.example.txt (public
+# profiles, on-demand, codex-keep and *.local.txt). --codex-keep-only keeps
+# just codex-keep.txt + codex-keep.local.txt (the previous behavior).
 #
 # Usage:
 #   ./install-manifests/prune-stale-installs.sh              # dry-run all known paths
 #   ./install-manifests/prune-stale-installs.sh --apply      # apply
 #   ./install-manifests/prune-stale-installs.sh --apply ~/.claude/skills
 #   ./install-manifests/prune-stale-installs.sh --home /absolute/selected-home
+#   ./install-manifests/prune-stale-installs.sh --codex-keep-only
 #
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-KEEP_PUBLIC="$REPO_ROOT/install-manifests/codex-keep.txt"
-KEEP_LOCAL="$REPO_ROOT/install-manifests/codex-keep.local.txt"
+# Physical path: link targets are compared with readlink -f output.
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+MANIFEST_DIR="$REPO_ROOT/install-manifests"
+CODEX_KEEP_ONLY=0
 APPLY=0
 TARGETS=()
 SKILLS_INSTALL_HOME="${HOME:?HOME must be set}"
@@ -20,6 +25,7 @@ SKILLS_INSTALL_HOME="${HOME:?HOME must be set}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --apply) APPLY=1 ;;
+    --codex-keep-only) CODEX_KEEP_ONLY=1 ;;
     --home)
       [[ $# -ge 2 ]] || { echo "--home requires an absolute directory" >&2; exit 2; }
       SKILLS_INSTALL_HOME="$2"
@@ -29,7 +35,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      sed -n '1,12p' "$0"
+      sed -n '2,14p' "$0"
       exit 0
       ;;
     --*) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -52,16 +58,36 @@ if [[ ${#TARGETS[@]} -eq 0 ]]; then
   )
 fi
 
-load_keep() {
+keep_files() {
   local f
+  if [[ $CODEX_KEEP_ONLY -eq 1 ]]; then
+    printf '%s\n' "$MANIFEST_DIR/codex-keep.txt" "$MANIFEST_DIR/codex-keep.local.txt"
+    return
+  fi
+  shopt -s nullglob
+  for f in "$MANIFEST_DIR"/*.txt; do
+    [[ "$f" == *.example.txt ]] && continue
+    printf '%s\n' "$f"
+  done
+}
+
+# Same rules as setup/install.py: drop inline comments, surrounding whitespace and CR.
+load_keep() {
+  local f line
   KEEP_SET=()
-  for f in "$KEEP_PUBLIC" "$KEEP_LOCAL"; do
+  KEEP_FILES=()
+  while IFS= read -r f; do
     [[ -f "$f" ]] || continue
+    KEEP_FILES+=("$(basename "$f")")
     while IFS= read -r line || [[ -n "$line" ]]; do
-      [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+      line="${line%$'\r'}"
+      line="${line%%#*}"
+      line="${line#"${line%%[![:space:]]*}"}"
+      line="${line%"${line##*[![:space:]]}"}"
+      [[ -z "$line" ]] && continue
       KEEP_SET+=("$line")
     done < "$f"
-  done
+  done < <(keep_files)
 }
 
 is_keep() {
@@ -135,6 +161,7 @@ prune_dir() {
 
 load_keep
 echo "repo=$REPO_ROOT"
+echo "manifests=${KEEP_FILES[*]}"
 echo "keep=${KEEP_SET[*]}"
 echo "mode=$([[ $APPLY -eq 1 ]] && echo APPLY || echo DRY-RUN)"
 
