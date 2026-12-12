@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: Use when tests fail, builds break, behavior is wrong/flaky/slow, a regression appears, or a fix is about to land without adequate evidence. Reproduce when feasible; otherwise analyze captured evidence with clearly qualified hypotheses.
+description: Use when tests fail, builds break, behavior is wrong/flaky/slow, a regression appears, or a fix is about to land without evidence of the cause. Reproduce when feasible; otherwise analyze captured evidence with clearly qualified hypotheses.
 ---
 <!-- Inspired by mattpocock/skills engineering/diagnose (MIT) and addyosmani/agent-skills debugging-and-error-recovery (MIT). See ../CREDITS.md -->
 
@@ -45,13 +45,8 @@ Spend disproportionate effort here. **Be aggressive. Refuse to give up.**
 1. **Failing test** at whatever seam reaches the bug — unit, integration, e2e.
 2. **HTTP invocation** — `curl` or a one-off script against a dev server.
 3. **CLI invocation** with a fixture input, diff stdout against a known-good snapshot.
-4. **Headless browser** (Playwright / Puppeteer) — drives the UI, asserts on DOM / console / network.
-5. **Replay a captured trace** — save a real request / payload / event log to disk; replay through the code path in isolation.
-6. **Throwaway harness** — minimal subset of the system (one service, mocked deps) that exercises the bug path with a single function call.
-7. **Property / fuzz loop** — if the bug is "sometimes wrong output", run 1000 random inputs and watch for the failure.
-8. **Bisection harness** — if the bug appeared between two known states (commit, dataset, version), automate "boot at state X, check, repeat" so `git bisect run` can drive it.
-9. **Differential loop** — run the same input through old-version vs new-version (or two configs); diff outputs.
-10. **HITL bash script** — last resort. If a human must click, drive them with a structured script and capture output that feeds back to the agent.
+
+Past these, read [`references/feedback-loops.md`](references/feedback-loops.md) when none fits: headless browser, replayed trace, throwaway harness, property/fuzz loop, bisection harness, differential loop, human-in-the-loop script.
 
 **Build the right feedback loop and the bug is 90% fixed.**
 
@@ -67,29 +62,7 @@ A 30-second flaky loop is barely better than no loop. A 2-second deterministic l
 
 ### Non-deterministic bugs
 
-The goal is not a clean repro but a **higher reproduction rate**. Loop the trigger 100×, parallelise, add stress, narrow timing windows, inject sleeps.
-
-```
-Cannot reproduce on demand:
-├── Timing-dependent?
-│   ├── Add timestamps to logs around the suspected area
-│   ├── Add artificial sleeps to widen race windows
-│   └── Run under load / concurrency to increase collision rate
-├── Environment-dependent?
-│   ├── Compare runtime versions, OS, env vars
-│   ├── Check for data differences (empty vs populated DB)
-│   └── Try reproducing in CI where the environment is clean
-├── State-dependent?
-│   ├── Check for leaked state between tests / requests
-│   ├── Look for globals, singletons, shared caches
-│   └── Run the failing scenario in isolation vs after other ops
-└── Truly rare?
-    ├── Add defensive logging at the suspected location
-    ├── Set up an alert on the error signature
-    └── Document observed conditions and revisit when it recurs
-```
-
-A 50%-flaky bug is debuggable; 1% is not — keep raising the rate until it is.
+The goal is a **higher reproduction rate**, not a clean repro. Read the decision tree in [`references/feedback-loops.md`](references/feedback-loops.md#non-deterministic-bugs) when the bug is intermittent, timing, environment or state dependent.
 
 ### When you genuinely cannot build a loop
 
@@ -119,7 +92,7 @@ For a reproducible failure, minimize it before Phase 3 unless reduction would de
 
 ## Phase 3 — Localize + hypothesise
 
-When two attempted fixes sharing one premise fail the same check, pause that line of correction. Write down the shared premise and make a discriminating observation that would differ if it were false before trying another variation. If the probe is unavailable, keep that assumption unverified and report the gap rather than counting repeated guesses as evidence. This diagnoses failed fixes; the separate three-round review-convergence rule still applies to review loops. See [source credits](../CREDITS.md).
+When two attempted fixes sharing one premise fail the same check, pause that line of correction. Write down the shared premise and make a discriminating observation that would differ if it were false before trying another variation. If the probe is unavailable, keep that assumption unverified and report the gap rather than counting repeated guesses as evidence. This diagnoses failed fixes; the separate three-round review ceiling in [`code-review`](../code-review/SKILL.md#re-review-and-convergence) still applies to review loops. See [source credits](../CREDITS.md).
 
 First narrow where the failure lives:
 
@@ -169,12 +142,7 @@ Tool preference:
 
 ### Perf branch
 
-For performance regressions, logs are usually wrong. Instead:
-
-1. Establish a **baseline measurement** (timing harness, `performance.now()`, profiler, query plan).
-2. Apply the suspected change in isolation.
-3. Measure again. Report the delta with the same harness.
-4. Bisect. Measure first, fix second.
+For performance regressions, measure first: baseline, change one thing, re-measure with the same harness. See [`references/feedback-loops.md`](references/feedback-loops.md#performance-branch) for the steps.
 
 ## Phase 5 — Fix + regression test
 
@@ -214,7 +182,7 @@ Required before declaring done:
 | Patch the symptom (wrap in try/catch, add a null check) without understanding why | Bug comes back in a different shape | Phase 1-3: reproduce, then hypothesise |
 | "Log everything and grep" | Drowns in noise, hides the signal | Targeted probes, one per hypothesis |
 | Single hypothesis | Anchors on first plausible idea | Force 3-5 ranked, falsifiable |
-| Fix without reproducing | You do not know if it worked | Phase 2 is mandatory |
+| Fix without reproducing | You do not know if it worked | Phase 2, unless no loop can be built; then label the fix unverified |
 | Keep debug logs in the commit | Pollutes the codebase | Tag with `[DEBUG-...]`, grep-delete in Phase 6 |
 | Claim it is a "flaky test" without investigating | Flakes hide real bugs | Raise reproduction rate until it is debuggable |
 | Declare done because "it seems to work now" | Not the same as "I proved it works" | Re-run the original loop; regression test if a seam exists |
@@ -225,17 +193,17 @@ Required before declaring done:
 - `investigate-before-editing` — before Phase 3 hypotheses, read the relevant code. Do not theorise about unread modules.
 - `llm-coding-discipline` — "verify, don't assume" and "surgical changes" apply: do not "clean up" adjacent code mid-diagnosis.
 - `code-review` — once the fix is in, review it with the same rigor as a feature.
-- `git-hygiene` — the fix commit message states the root cause (not "fix bug").
+- `git-hygiene` — when a commit is authorized, its message states the root cause (not "fix bug").
 
 ## Verification checklist
 
 Before declaring the bug fixed:
 
-- [ ] A feedback loop exists and produces the exact symptom the user described.
+- [ ] A feedback loop exists and produces the exact symptom the user described (or the inability to build one is stated and the fix is labeled unverified).
 - [ ] 3-5 ranked, falsifiable hypotheses were written down; the correct one is stated.
 - [ ] The fix addresses the root cause, not a symptom.
 - [ ] The original feedback loop now passes.
 - [ ] A regression test exists at a correct seam, or the absence is documented.
 - [ ] All `[DEBUG-...]` instrumentation is removed.
-- [ ] Commit message names the root cause.
+- [ ] If a commit is authorized, its message names the root cause.
 - [ ] If architectural change would have prevented the bug, it is surfaced as a follow-up.

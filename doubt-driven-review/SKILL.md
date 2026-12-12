@@ -1,12 +1,12 @@
 ---
 name: doubt-driven-review
-description: "Use when a consequential decision or uncertain correctness claim needs an independent challenge before implementation or handoff. Routine changes do not require a separate reviewer or model."
+description: "Use when a consequential decision or uncertain correctness claim needs an independent challenge before implementation or handoff. Not for reviewing a finished diff (code-review); routine changes need no separate reviewer or model."
 ---
 <!-- Inspired by addyosmani/agent-skills doubt-driven-development (MIT). See ../CREDITS.md. -->
 
 # Doubt-Driven Review
 
-Challenge a material assumption while correction is cheap. This is an in-flight check, complementary to [`code-review`](../code-review/SKILL.md), not an extra gate for every decision or every file.
+Challenge a material assumption while correction is cheap. This is an in-flight check, complementary to [`code-review`](../code-review/SKILL.md) (which reviews a finished change), not an extra gate for every decision or every file.
 
 ## When independence earns its cost
 
@@ -28,7 +28,7 @@ A subagent is not fresh by definition: tools may inherit the parent's entire con
 
 Use available native orchestration within the current authorization. A provider change, external CLI, background task, or extra cost must respect the user's request and the host's routing rules. Do not substitute a different requested model/provider silently. Never create a top-level conversation merely to simulate a delegated task.
 
-Cross-model review is optional. Do not pause every interactive round to offer it, and do not reconfirm an already-authorized action on every invocation. Ask only when authorization is actually missing or the proposed action materially changes scope or constraints. In unavailable or constrained environments, report what could not be obtained; a self-review remains self-review.
+Cross-model review is optional: ask only when authorization is actually missing or the action materially changes scope, and do not reconfirm an already-authorized action each round. If an independent pass is unavailable, report what could not be obtained; a self-review remains self-review.
 
 A useful prompt is:
 
@@ -54,6 +54,6 @@ A failing test can disprove a behavioral claim, but TDD RED is not a separate re
 
 One pass can be enough. After corrections, supply the incremental diff, affected context, prior findings/dispositions, and unresolved objections. Check that the fixes work without restarting an unrelated audit or reporting the same dismissed issue again without new evidence.
 
-Stop when the relevant concern is adequately resolved, only already-considered or immaterial findings remain, the user stops the work, or the correction loop reaches three rounds. At that bound, reassess the approach and surface remaining material risks rather than starting a fourth automatic round. Do not evade the bound by renaming the task, spawning replacement reviewers, or splitting unchanged work only to reset its counter.
+Stop when the relevant concern is adequately resolved, only already-considered or immaterial findings remain, the user stops the work, or the correction loop reaches the three-round ceiling defined in [`code-review`](../code-review/SKILL.md#re-review-and-convergence). At that bound, reassess the approach and surface remaining material risks rather than starting another automatic round.
 
 A stop is not approval: unresolved blockers, required human review, and unrun checks retain their actual status. Do not proceed with an unauthorized release because a loop ended or someone said to finish the review.

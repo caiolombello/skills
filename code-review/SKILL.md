@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Use when reviewing a code change or PR for actionable defects, regressions, and material risks. Scale depth to the change; use receiving-code-review to handle findings."
+description: "Use when reviewing a finished code change or PR for actionable defects, regressions, and material risks; scale depth to the change. Not for challenging a decision before code exists (doubt-driven-review) or acting on feedback (receiving-code-review)."
 ---
 <!-- Inspired by addyosmani/agent-skills (MIT). Review-policy revision informed by the sources in ../CREDITS.md. -->
 
@@ -72,7 +72,7 @@ Start with one appropriately scoped pass, not a preset number of rounds. After c
 
 Track findings by location/cause and disposition so resolved or rejected feedback is not reported again without new evidence. Describe a demonstrated class of defect so related in-scope instances can be corrected together; do not use that as permission for a repository-wide cleanup.
 
-After three corrective review rounds without convergence, stop the automated correction loop and reassess the approach, decomposition, or need for an owner decision. Three is a ceiling for that loop, not a target, approval, or permission to ignore remaining blockers. User stop requests and tighter budgets take precedence.
+After three corrective review rounds without convergence, stop the automated correction loop and reassess the approach, decomposition, or need for an owner decision. Three is a ceiling for that loop, not a target, approval, or permission to ignore remaining blockers. Do not evade it by renaming the task, spawning replacement reviewers, or splitting unchanged work to reset the counter. User stop requests and tighter budgets take precedence. Other skills link here for this rule.
 
 ## Report
 

@@ -65,7 +65,7 @@ Avoid complex logic inside a "stack"; push it into the module when it makes sens
 ### Remote state is mandatory
 
 Requirements:
-- State locking (avoid concurrent writes)
+- State locking (avoid concurrent writes). For the S3 backend use native locking (`use_lockfile = true`, Terraform 1.10+); DynamoDB-based locking is deprecated
 - Encryption at rest
 - Minimal access control (RBAC)
 
@@ -73,6 +73,7 @@ Requirements:
 
 - No secrets in `*.tfvars`, `*.tfstate`, or outputs without `sensitive = true`
 - Integrate with Vault / SSM / Secrets Manager
+- On Terraform 1.10+ prefer ephemeral values, and on 1.11+ write-only arguments, so secrets are not stored in state (where the provider supports them)
 - Use data sources carefully
 
 ### Per-environment isolation
@@ -186,14 +187,14 @@ Required:
 1. `terraform fmt -check`
 2. `terraform validate`
 3. `tflint`
-4. `tfsec` (or Checkov)
+4. `trivy config` (tfsec is now part of Trivy; Checkov is an alternative)
 5. `terraform plan` with a PR comment (plan visible and auditable)
 
 ### Clear separation: Plan vs Apply
 
 - `apply` only on protected branches and through a controlled workflow
 - Prefer human approval for `apply` in `stg` / `prd`
-- For AWS in every environment, open a PR, review the speculative plan in the affected Terraform Cloud workspace and apply exclusively through its authorized workflow. Use the AWS CLI to inspect and verify the target.
+- For AWS in every environment, open a PR, review the speculative plan in the affected HCP Terraform workspace and apply exclusively through its authorized workflow; the only bypass is the live-incident exception in the workflow policy in `SKILL.md`. Use the AWS CLI to inspect and verify the target.
 
 ### Policy as Code
 
@@ -208,12 +209,12 @@ Use Open Policy Agent (OPA) / Conftest or Sentinel for rules like:
 
 ### Static testing
 
-- lint + security scanners (`fmt`, `validate`, `tflint`, `tfsec`)
+- lint + security scanners (`fmt`, `validate`, `tflint`, `trivy config`)
 
 ### Module testing
 
 - Use **`terraform test`** for basic asserts
-- For integration testing: use a sandbox. For AWS, provision and tear down through the Terraform Cloud workflow using reviewed Terraform changes.
+- For integration testing: use a sandbox. For AWS, provision and tear down through the HCP Terraform workflow using reviewed Terraform changes.
 
 ### Ephemeral environments
 
@@ -307,7 +308,7 @@ Every module README must include:
 1. Local state on a developer machine
 2. One "monster module" for the whole infrastructure
 3. Secrets in non-sensitive variables / outputs
-4. AWS infrastructure changes outside Terraform Cloud or without a reviewed Terraform PR
+4. AWS infrastructure changes outside HCP Terraform or without a reviewed Terraform PR (except a recorded live-incident exception, see the workflow policy in SKILL.md)
 5. Renaming a resource without `moved` (turns into destruction)
 6. `ignore_changes` without justification (silently accepted drift)
 7. `depends_on` between modules (use output references)
@@ -663,7 +664,7 @@ tflint --init
 tflint
 
 # Security scanning
-tfsec .
+trivy config .
 # or
 checkov -d .
 ```
@@ -702,7 +703,7 @@ terraform plan
 
 ### Integration (ideal)
 
-Provision in a sandbox and tear down after verification. For AWS, use a dedicated Terraform Cloud workspace with the same PR, plan and apply flow as other environments. Run smoke assertions against its deployed outputs and submit the cleanup through the same flow.
+Provision in a sandbox and tear down after verification. For AWS, use a dedicated HCP Terraform workspace with the same PR, plan and apply flow as other environments. Run smoke assertions against its deployed outputs and submit the cleanup through the same flow.
 
 **Terratest** (Go, example for a non-AWS sandbox with an authorized local workflow):
 ```go

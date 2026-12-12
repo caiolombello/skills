@@ -1,6 +1,6 @@
 ---
 name: incremental-implementation
-description: "Use when building a multi-step feature or refactor in small, usable slices. Verify each slice appropriately; commit only within the authorized workflow."
+description: "Use when work needs more than one verified slice: a multi-step feature or refactor to build in small, usable increments. Not for a single-pass edit, or for executing an approved plan (executing-plans)."
 ---
 
 <!-- Inspired by addyosmani/agent-skills incremental-implementation (MIT) and mattpocock/skills engineering/tdd tracer-bullet principle (MIT). See ../CREDITS.md -->
@@ -13,14 +13,14 @@ Each increment must leave the system in a **working, testable state**. Broken-fo
 
 ## When to use
 
-- Any multi-file change.
-- Building a new feature from a task breakdown.
-- Refactoring existing code.
+- A feature or refactor that needs more than one verified slice.
+- Building from a task breakdown when no approved plan drives the loop.
 - Whenever you are tempted to write more than ~100 lines before running a test.
 
 ### When NOT to use
 
-- Single-file, single-function change where scope is already minimal.
+- Single-file, single-function change where scope is already minimal, or any edit that fits one verified pass.
+- An approved plan exists — [`executing-plans`](../executing-plans) owns the loop and reporting; use this skill only for slicing guidance.
 - Automated refactor (rename, codemod) applied atomically.
 - Pure configuration or doc change.
 
@@ -112,7 +112,7 @@ Size alone does not set risk: a one-line permission change can be critical. If y
 You picked a slice, started implementing, and discovered it depends on something not yet built. Options:
 
 1. **Stop, pivot, pick a smaller slice first.** Preferred.
-2. **Stub the missing piece** — return a hardcoded value, raise `NotImplementedError`, log-only behavior. Document the stub in the commit message and track the follow-up.
+2. **Stub the missing piece** — return a hardcoded value, raise `NotImplementedError`, log-only behavior. Document the stub (in the commit message when a commit is authorized) and track the follow-up.
 3. **Never**: silently expand the slice to "just include it too". That is how 1000-line PRs happen.
 
 Two tactical stops and a re-plan is cheaper than one massive slice that turns into a two-day rebase.
@@ -137,39 +137,9 @@ test(tasks): cover empty-list and loading states
 
 Each message describes **what changed and why** — future you / reviewers / bisect will thank you.
 
-## Pair with a task breakdown
+## Task list
 
-Before starting the slicing loop, produce a task list. Each item should map to one slice.
-
-- The [`project-rules-file`](../project-rules-file) rules should already define commands; run them per slice.
-- If no task list exists yet, pause and write one. One-line-per-slice is enough.
-
-Example:
-
-```
-TASKS (tracer-first)
-[ ] 1. Tracer: empty /tasks route renders "No tasks" (RSC + test).
-[ ] 2. DB: tasks table migration + Prisma model.
-[ ] 3. API: POST /tasks (auth, validation, 201 + row).
-[ ] 4. API: GET /tasks (paginated, ownership-scoped).
-[ ] 5. UI: NewTaskForm (happy path).
-[ ] 6. UI: TaskList renders real data.
-[ ] 7. UI: edit + delete.
-[ ] 8. Nice-to-have: optimistic updates.
-```
-
-Work top-down. Tick as each slice meets its acceptance criteria and verification. Revise the list when you learn something mid-flight — plans are hypotheses.
-
-## Using a todo list
-
-If your agent has a `TodoWrite`-style tool, use it:
-
-- One todo per slice. Mark `in_progress` when you start.
-- Mark `completed` when the scoped result and verification are complete; record commit status separately when relevant. Do not require a commit to update progress.
-- Add new todos if the current slice surfaces follow-ups.
-- Do not flip multiple todos `in_progress` at once.
-
-The todo list is the shared record of where you are — both for you and for any future session that picks this up.
+Before slicing, write a one-line-per-slice task list (tracer first, risk early, nice-to-haves last) and work it top-down; see [`spec-first-planning`](../spec-first-planning) for larger work. Run the commands the [`project-rules-file`](../project-rules-file) defines per slice. Keep the list in your todo tool if you have one: one item `in_progress` at a time, mark it done when the slice and its verification are complete (commit status is separate), and revise the list when you learn something.
 
 ## Anti-patterns
 
@@ -188,6 +158,7 @@ The todo list is the shared record of where you are — both for you and for any
 
 - [`test-driven-development`](../test-driven-development) — each slice is one red → green cycle (or several).
 - [`llm-coding-discipline`](../llm-coding-discipline) — "surgical changes", "verify don't assume" apply per slice.
+- [`executing-plans`](../executing-plans) — when an approved plan exists it owns the loop; this skill supplies the slicing.
 - [`investigate-before-editing`](../investigate-before-editing) — read the files the slice will touch **before** starting the slice.
 - [`git-hygiene`](../git-hygiene) — commits only when authorized, Conventional Commits, no drive-by refactors.
 - [`diagnose`](../diagnose) — when a slice breaks, drop into diagnosis instead of layering more slices.
@@ -198,7 +169,7 @@ The todo list is the shared record of where you are — both for you and for any
 Per slice:
 
 - [ ] Slice is describable in one imperative sentence.
-- [ ] Slice is under ~200 lines changed (or a single logical unit).
+- [ ] Slice is within the sizing table (ideally under ~400 lines changed, or a single logical unit).
 - [ ] Relevant local tests/checks pass and their version is identified.
 - [ ] Applicable build/typecheck/lint outcomes and any unrun scope are explicit.
 - [ ] No speculative code beyond what this slice needs.

@@ -15,7 +15,7 @@ One machine, many GitHub identities. Two orthogonal things can be misaligned at 
 
 When the two are mismatched:
 
-- `gh pr create` succeeds with the wrong author context, or fails with `GraphQL: Resource not accessible by integration`.
+- `gh pr create` succeeds with the wrong author context, or fails with a permission error because the active account has no access to the repo.
 - `git push` via SSH works (because keys are picked by alias), but `gh` commands that need API access (review requests, PR body edits, labels) silently target the wrong account.
 - `git push` over HTTPS returns `403` because `git` reaches for the active `gh` account credentials while the user intended another.
 
@@ -96,7 +96,7 @@ Confirm the switch before proceeding.
 
 ### 3. Run the `gh` command
 ```bash
-gh pr create --fill --draft
+gh pr create --draft --title "<type>(<scope>): <summary>" --body-file PR.md
 gh pr list --author @me
 gh issue create --title "..." --body-file ISSUE.md
 ```
@@ -160,16 +160,19 @@ Never `--latest` on pre-releases. Never delete a release without confirmation.
 
 ### Manage repository secrets
 
-Populated from a local secret store (see the `pass-cli-secrets` skill) rather than echoed in the shell:
+Read the value from stdin so it never appears in argv (`ps`, shell history). `gh secret set` reads standard input when `--body` is not given:
 
 ```bash
-gh secret set MY_TOKEN --body "$(pass-cli item view --item-title 'X' --field password)"
+# <secret-stdout-command>: your secret store's stdout-only retrieval; see ../pass-cli-secrets
+# pipefail: a failed retrieval must fail the pipeline instead of piping an empty value
+set -o pipefail
+<secret-stdout-command> | gh secret set MY_TOKEN
+
+# or from a protected file
+gh secret set MY_TOKEN < "$protected_file"
 ```
 
-For environment-scoped secrets:
-```bash
-gh secret set MY_TOKEN --env production --body "$(...)"
-```
+For environment-scoped secrets add `--env production`. Do not use `--body "$(...)"`: the expanded value lands in the process argument list. Which vault holds the value (personal vs organization) is decided in [`pass-cli-secrets`](../pass-cli-secrets).
 
 ### Cross-account cloning
 
@@ -196,7 +199,7 @@ Always state what the action will do and wait for user approval.
 
 - **`gh pr create` in a fresh branch** fails silently if the branch is not pushed yet. Run `git push -u origin HEAD` first.
 - **`gh repo set-default`** persists in git config. If the repo has multiple remotes (fork + upstream), set it once per clone.
-- **`gh auth login --web`** only logs in the **current active scope**. Adding a new account requires `gh auth login` and then `gh auth switch`.
+- **Adding another account** takes `gh auth login` (it adds a stored account), then `gh auth switch -u <user>` to make it active.
 - **`gh` inherits `GH_TOKEN` / `GITHUB_TOKEN`** from env. If set, they override the stored account. Unset them for interactive work:
   ```bash
   unset GH_TOKEN GITHUB_TOKEN

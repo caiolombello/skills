@@ -5,7 +5,7 @@ description: "Use when recording consequential technical decisions, policies, tr
 
 # Architecture Decision Records (ADRs)
 
-An ADR is a short, immutable record of a technical decision: **what we decided, why, what else we considered, and what the consequences are**. Typically 1-2 pages of Markdown under `docs/adr/` (or equivalent), committed with the code it governs.
+An ADR is a short record, with an immutable body, of a technical decision: **what we decided, why, what else we considered, and what the consequences are**. Typically 1-2 pages of Markdown under `docs/adr/` (or equivalent), committed with the code it governs.
 
 ADRs exist because the *reasoning* behind a decision usually outlives the people and context that produced it. Six months later the commit author is gone, the spec is gone, the Slack thread is gone — the ADR is still there.
 
@@ -41,86 +41,12 @@ If removing the ADR six months later would not change anyone's behavior, it shou
 - Committed with the change they describe, not after.
 - Linked from `AGENTS.md` / `CLAUDE.md` / project rules file so the agent knows they exist — see [`project-rules-file`](../project-rules-file).
 
-## Format — MADR (default)
+## Format — MADR-style (default)
 
-[MADR — Markdown Architectural Decision Records](https://adr.github.io/madr/) is the de-facto modern format. Predictable, scannable, AI-friendly.
+[MADR — Markdown Architectural Decision Records](https://adr.github.io/madr/) is the de-facto modern format: predictable, scannable, AI-friendly. Sections: Context and problem statement, Decision outcome, Consequences (plus Decision drivers, Considered options and Pros and cons when the decision has real options). Use the same **Decision outcome** heading in every ADR so tools and agents can find the decision.
 
-### Minimal MADR
-
-```markdown
-# ADR NNNN: <short imperative title>
-
-- Status: <Proposed | Accepted | Deprecated | Superseded by ADR-XXXX>
-- Deciders: <names or roles>
-- Date: YYYY-MM-DD
-- Tags: <optional: e.g. data, security, api>
-
-## Context and problem statement
-
-<Describe the context and the specific question being decided, in 2-4 sentences. What is the situation? Why is a decision needed now?>
-
-## Decision
-
-<One paragraph. The decision in plain language. Use imperative voice: "We use Postgres for transactional data", not "We will consider using Postgres".>
-
-## Consequences
-
-<Positive, negative, and neutral outcomes that follow from this decision. Honest trade-offs — not a marketing brochure.>
-
-- **Positive**: <consequence>
-- **Negative**: <consequence>
-- **Neutral**: <consequence>
-```
-
-### Expanded MADR (use when the decision has real options)
-
-Add these sections between **Context** and **Decision**:
-
-```markdown
-## Decision drivers
-
-- <constraint, quality attribute, or goal this decision must satisfy>
-- <...>
-
-## Considered options
-
-1. <Option A> — <one-line description>
-2. <Option B> — <one-line description>
-3. <Option C> — <one-line description>
-
-## Decision outcome
-
-Chosen option: **Option A**, because <primary reason tied to the drivers>.
-
-### Consequences
-
-<as above>
-
-## Pros and cons of the options
-
-### Option A — <name>
-
-- ✓ <pro tied to a decision driver>
-- ✓ <pro>
-- ✗ <con>
-- ✗ <con>
-
-### Option B — <name>
-
-- ✓ <pro>
-- ✗ <con>
-
-### Option C — <name>
-
-- ✓ <pro>
-- ✗ <con>
-
-## Links
-
-- [Related ADR NNNN: …](./NNNN-…​.md)
-- [Spec / RFC / issue / design doc]
-- [Upstream / vendor docs if the decision depends on them]
-```
+- Exact layouts (minimal and expanded): [`references/madr-template.md`](references/madr-template.md). Read when writing a new ADR.
+- A complete worked ADR: [`references/example.md`](references/example.md). Read to calibrate length and tone.
 
 ## Lifecycle and status
 
@@ -135,7 +61,7 @@ The decision record's body is append-only: do not rewrite the rationale or conse
 
 ### Superseding an ADR
 
-When a decision changes, **write a new ADR** that supersedes the old one. Do not edit the old decision's body; update only its status/relationship metadata as the explicit lifecycle exception below.
+When a decision changes, **write a new ADR** that supersedes the old one. Do not edit the old decision's body; update only its status/relationship metadata, the explicit lifecycle exception above.
 
 In the old ADR, update only the front matter:
 
@@ -171,7 +97,7 @@ This pattern preserves history. Future readers can follow the chain and understa
 - State the **forces** or **constraints** — compliance, latency targets, team skill, budget. This is what makes the decision defensible later.
 - Include a pointer to the spec / issue / incident that triggered the decision.
 
-### Decision
+### Decision outcome
 
 - One paragraph. Imperative. "We use X." "We adopt Y for Z."
 - Specific enough that there is no ambiguity about what "doing it" means.
@@ -189,81 +115,6 @@ This pattern preserves history. Future readers can follow the chain and understa
 - For each, include 2-4 pros and 2-4 cons tied to the drivers.
 - If you only considered one option, do not lie about having considered others. Just say so in the Context: "Given the team's existing Postgres expertise and the 4-week deadline, we did not evaluate other stores."
 
-## Minimal working example
-
-```markdown
-# ADR 0004: Use feature flags for all user-visible behavior changes
-
-- Status: Accepted
-- Deciders: Platform team, Product engineering leads
-- Date: 2024-08-14
-- Tags: release, risk-management
-
-## Context and problem statement
-
-Our current release process ships behavior changes as code deploys. Rollback
-requires re-deploying the previous version, which takes ~6 minutes and blocks
-the deploy pipeline. Two recent SEV-2s (2024-07-02, 2024-07-29) had user
-impact that would have been resolved in seconds with a flag flip.
-
-## Decision drivers
-
-- Reduce time-to-mitigate for SEV-1 and SEV-2 product bugs.
-- Allow product to A/B test without a code change per experiment.
-- Keep operational overhead bounded (we cannot afford a heavyweight platform).
-
-## Considered options
-
-1. LaunchDarkly SaaS.
-2. Unleash self-hosted.
-3. Home-grown flag table + Redis cache.
-
-## Decision outcome
-
-Chosen option: **Unleash self-hosted**, because it meets all drivers while
-staying inside our existing infra envelope and avoids per-seat SaaS costs
-that scale badly with our headcount plan. Team has Postgres + Docker
-Compose baseline skills to run it.
-
-### Consequences
-
-- **Positive**: flag flip measured in seconds; experiment framework comes for free.
-- **Positive**: no per-seat cost growth; self-hosted on existing RDS.
-- **Negative**: one more service to run, patch, and monitor.
-- **Negative**: flag rot will happen without a cleanup policy — mitigation in ADR 0005.
-- **Neutral**: engineering culture shift — code paths must be structured around flags.
-
-## Pros and cons of the options
-
-### Option 1: LaunchDarkly SaaS
-
-- ✓ Fully managed; zero ops.
-- ✓ Rich targeting and experimentation UI.
-- ✗ Per-seat pricing scales badly with headcount plan (~$NN/seat/month).
-- ✗ PII in flag evaluation payload raises compliance review.
-
-### Option 2: Unleash self-hosted
-
-- ✓ Open source; no per-seat cost.
-- ✓ Good SDK coverage (Node, Go, Python, Java).
-- ✓ Runs on existing Docker + RDS.
-- ✗ We own ops, patching, observability.
-- ✗ Smaller targeting feature set than LaunchDarkly.
-
-### Option 3: Home-grown flag table
-
-- ✓ Fully under our control.
-- ✗ Re-inventing features (variants, targeting rules, kill switches).
-- ✗ No SDK ecosystem; each language needs new client code.
-- ✗ Operational burden grows with feature requests.
-
-## Links
-
-- [Incident postmortem 2024-07-02](../incidents/2024-07-02-checkout-5xx.md)
-- [Unleash documentation](https://docs.getunleash.io/)
-- [ADR 0005: Feature-flag lifecycle and cleanup policy](./0005-feature-flag-lifecycle.md)
-```
-
 ## Tooling
 
 - [`adr-tools`](https://github.com/npryce/adr-tools) — bash-based; creates, links, supersedes.
@@ -275,7 +126,7 @@ Prefer `adr-tools` or its port for your stack. It automates the numbering and th
 ## Integration with the rest of the workflow
 
 - The [`project-rules-file`](../project-rules-file) should reference the ADR directory and the convention for writing new ones: a 2-line "Decisions" section pointing at `docs/adr/`.
-- [`code-review`](../code-review) — when a PR makes a decision that would have been worth an ADR, block until one is written.
+- [`code-review`](../code-review) — when a PR makes a decision that would have been worth an ADR, flag it as a finding and suggest the ADR.
 - [`spec-first-planning`](../spec-first-planning) — the Plan phase's technical decisions often become ADRs by the end of the feature.
 - [`diagnose`](../diagnose) / [`incident-response`](../incident-response) — "we did not know why X was this way" is almost always an ADR gap.
 - [`throwaway-prototype`](../throwaway-prototype) — capture the answer of a prototype in an ADR before deleting the code.

@@ -154,7 +154,7 @@ Do not announce root cause until confirmed. "We are seeing DB CPU at 100%" is a 
 Mark resolved only when:
 
 - [ ] The original symptom is gone (verify with the alert, the dashboard, a real request, or a synthetic check).
-- [ ] Monitoring for the symptom has been stable for at least one SLO window (for a 99.9% SLO on a 5-min burn rate, that is typically 15-30 min of stability).
+- [ ] Monitoring for the symptom has been stable for a period agreed with the IC: at least long enough for the short window of the alert that fired to clear and stay clear (typically 15-30 min for a fast-burn page), longer for slow-burn alerts.
 - [ ] The mitigation is durable, or a follow-up is scheduled to make it durable.
 - [ ] Customer-facing comm says "Resolved" with a clear mitigation note.
 
@@ -210,10 +210,8 @@ Assume everyone acted in good faith with the information they had. **Ask "what s
 
 - Every action has an **owner** and a **due date**. Orphan actions do not ship.
 - Actions are **tracked in the issue tracker**, not only in the postmortem doc.
-- Prefer **systemic** actions over **procedural** ones. Turn reproducible recurring failures into meaningful tests/lint/tool checks when possible; use a short instruction/example for missing context or judgment. Use known-bug and clean cases to assess reviewer changes without rewarding false positives. CI changes and history-wide audits still need their own scope/authorization.
+- Prefer **systemic** actions over **procedural** ones. Turn reproducible recurring failures into meaningful tests/lint/tool checks when possible; use a short instruction/example for missing context or judgment. CI changes and history-wide audits still need their own scope/authorization.
 - Split **repeat-prevention** (systemic) from **impact-reduction** (faster detection, faster mitigation). Both matter.
-
-The [`opsteam-docs`](../opsteam-docs) skill can render this postmortem to the OpsTeam `.docx` template for client delivery.
 
 ## Solo-on-call mode
 
@@ -234,7 +232,7 @@ If the agent is helping live:
 - **Preserve evidence.** Suggest snapshotting before mitigation steps.
 - **Keep the timeline.** Emit timestamped summaries the user can paste into the channel.
 
-Use [`awscli-workflows`](../awscli-workflows) for AWS diagnosis and [`terraform-iac-expert`](../terraform-iac-expert) for AWS infrastructure mitigations. Use [`kubectl-workflows`](../kubectl-workflows) for Kubernetes actions.
+Use [`awscli-workflows`](../awscli-workflows) for AWS diagnosis and [`terraform-iac-expert`](../terraform-iac-expert) for AWS infrastructure mitigations. During a live incident an authorized, logged direct change is allowed under the exception in terraform-iac-expert; reconcile it into Terraform afterwards. Use [`kubectl-workflows`](../kubectl-workflows) for Kubernetes actions.
 
 ## Anti-patterns
 
@@ -262,7 +260,6 @@ Use [`awscli-workflows`](../awscli-workflows) for AWS diagnosis and [`terraform-
 - [`deploy-safety`](../deploy-safety) — "rollback first" is the core mitigation; `deploy-safety` defines what "safe rollback" actually means per deploy.
 - [`awscli-workflows`](../awscli-workflows), [`kubectl-workflows`](../kubectl-workflows) — scope diagnostic and mitigation actions to the verified target.
 - [`git-hygiene`](../git-hygiene) — incident fixes follow Conventional Commits (`fix(incident-YYYY-MM-DD): ...`).
-- [`opsteam-docs`](../opsteam-docs) — renders the final postmortem for client delivery.
 
 ## Verification checklist
 
@@ -271,7 +268,7 @@ Use [`awscli-workflows`](../awscli-workflows) for AWS diagnosis and [`terraform-
 - [ ] Incident was declared, with title, timestamp, IC, severity.
 - [ ] A dedicated channel / war room exists.
 - [ ] Severity matches impact (upgraded or downgraded as impact changed).
-- [ ] Stabilization tried the four levers in order (rollback first where possible).
+- [ ] Stabilization considered the four levers and chose the fastest safe, authorized one (not a fixed order).
 - [ ] Evidence captured before mitigation erased it.
 - [ ] Stakeholder updates on cadence (even "no new info" updates).
 - [ ] Every write in production was explicit and captured in the timeline.

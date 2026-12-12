@@ -1,6 +1,6 @@
 ---
 name: pr-followup
-description: "Use when the user asks to monitor, watch, babysit, or follow up on a PR/MR through checks and review. Opening a PR alone does not start this workflow or authorize merge."
+description: "Use when the user asks to monitor, watch, babysit, follow up on, or merge a PR/MR: checks, review feedback, and merge readiness. Opening a PR alone does not start this workflow or authorize merge."
 ---
 
 # PR Follow-up
@@ -17,7 +17,7 @@ Use actual runtime/client tools and host conventions. Never invent a PR identifi
 
 ## Use event-driven monitoring where available
 
-On a host such as T3 Code, discover and follow the app-owned PR tools rather than starting a terminal polling loop. When `link_pull_request` is exposed, register each PR created, taken over, or pushed to, including every stack layer, using its full URL. Link immediately at the transition required by the host; registration is distinct from GitHub/GitLab operations.
+If the host exposes app-owned PR tools (for example T3 Code), discover and follow them rather than starting a terminal polling loop. The tool names below are T3 Code's; map them to the host's equivalents. When `link_pull_request` is exposed, register each PR created, taken over, or pushed to, including every stack layer, using its full URL. Link immediately at the transition required by the host; registration is distinct from GitHub/GitLab operations.
 
 If work still awaits checks/review and `watch_pull_request` is available, finish any authorized branch update and push, call the watcher, then end the turn. Follow wake payloads and the runtime's re-arm rules. Do not duplicate an active watcher or replace app-owned events with sleep, repeated status calls, `gh --watch`, a scheduler, or a private background watcher. If an earlier watch ended and continued work still needs one, re-arm as the runtime requires.
 
@@ -37,7 +37,15 @@ If a base change makes the PR obsolete, explain why and stop or reassess the req
 
 ## Converge and stop
 
-After a corrective round, review the new diff and affected findings, not the whole unchanged repository. Do not repeat accepted dispositions without new evidence. After three corrective rounds without convergence, stop the automatic correction loop and reassess; this does not mean three check events, require three rounds, clear blockers, or permit merge.
+After a corrective round, review the new diff and affected findings, not the whole unchanged repository. Do not repeat accepted dispositions without new evidence. Follow the bounded corrective loop in [`code-review`](../code-review); ending the loop does not clear blockers or permit merge.
+
+When merge is authorized, merge only if all of these hold for the current head/merge result:
+
+- Required checks pass and real human approvals satisfy the project's rule (a bot or AI approval cannot fill a human slot).
+- Base compatibility, merge-queue requirements, and material review findings are satisfied under the host's actual policy.
+- After new relevant commits, evidence and approvals were revalidated; an old green result is not current.
+
+Use the project's merge strategy (squash, rebase, or merge commit), for example `gh pr merge <n> --squash` or `glab mr merge <n> --squash`; delete source branches only when separately authorized. Never use `--admin` or force-merge to bypass required checks without explicit user approval.
 
 Stop at the authorized endpoint, a material blocker requiring a decision, a user stop/budget boundary, or the round bound. Do not keep a watcher running after deliberately handing responsibility back. Readiness requires current relevant checks, real approvals required by the project, and no unresolved material blocker; explicitly distinguish missing/unconfigured checks from passed checks.
 

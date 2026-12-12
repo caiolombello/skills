@@ -42,7 +42,7 @@ The goal of this skill: **small blast radius, fast rollback, clear abort signal.
 | **Shadow / dark launch** | Send traffic to new version but discard response | Validating latency / error profile at real load without impact | Does not test mutating behavior |
 | **Feature flag** | Deploy code dark, toggle users on | Product change with user-visible behavior | Flag rot; forgotten flags become config landmines |
 
-Default for a stateless service: **rolling with canary weighting** (1% → 10% → 50% → 100%, SLO-gated).
+Default for a stateless service: a **rolling** update with readiness gating and SLO alarms; add **canary weighting** (1% → 10% → 50% → 100%, SLO-gated) when the blast radius is uncertain.
 
 ## Pre-deploy checklist
 
@@ -68,7 +68,7 @@ Write the rollback commands **before** writing the deploy commands. If writing t
 
 ```
 Deploy:
-  helm upgrade api ./charts/api --set image.tag=v1.42.0
+  helm upgrade api ./charts/api -f values-prod.yaml --atomic   # image tag/digest set in values; Helm 4: --rollback-on-failure (see helm-workflows)
 
 Rollback (under 2 min):
   helm rollback api <previous-revision>
@@ -91,66 +91,7 @@ Rollback plans that say "redeploy the previous version" with no commands are fic
 
 ### Deployment essentials
 
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: api
-  namespace: prod
-  annotations:
-    kubernetes.io/change-cause: "v1.42.0 — PR #847"   # populates `rollout history`
-spec:
-  replicas: 6
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 25%
-      maxUnavailable: 0     # zero-downtime: never drop below target
-  revisionHistoryLimit: 10    # enables rollback
-  selector:
-    matchLabels:
-      app: api
-  template:
-    metadata:
-      labels:
-        app: api
-        version: v1.42.0
-    spec:
-      terminationGracePeriodSeconds: 30
-      containers:
-        - name: api
-          image: registry.example.com/api@sha256:...   # digest, not tag
-          readinessProbe:
-            httpGet: { path: /healthz/ready, port: 8080 }
-            initialDelaySeconds: 5
-            periodSeconds: 5
-            failureThreshold: 3
-          livenessProbe:
-            httpGet: { path: /healthz/live, port: 8080 }
-            initialDelaySeconds: 30
-            periodSeconds: 10
-            failureThreshold: 6
-          startupProbe:
-            httpGet: { path: /healthz/live, port: 8080 }
-            failureThreshold: 30
-            periodSeconds: 5
-          lifecycle:
-            preStop:
-              httpGet: { path: /internal/drain, port: 8080, scheme: HTTP } # app must implement this handler
-          resources:
-            requests: { cpu: 100m, memory: 256Mi }
-            limits:   { memory: 512Mi }                           # no CPU limit by default
-```
-
-Key rules:
-- **`maxUnavailable: 0`** for a truly zero-downtime rolling deploy. `25%` is the default but is not zero-downtime.
-- **`readinessProbe` gates traffic**, not `livenessProbe`. Wrong probe config is the #1 cause of fake "successful" deploys that immediately error.
-- **`livenessProbe` restarts the pod** when it is truly stuck. Make it lenient; tight liveness checks cause restart storms.
-- **`startupProbe`** for slow-starting apps — do not abuse `initialDelaySeconds` on liveness.
-- **`preStop` + `terminationGracePeriodSeconds`** — use an application-native drain endpoint or another handler supported by the exact image/runtime. An `exec` handler runs inside the container and requires the executable to exist; `/bin/sh -c sleep ...` fails in shell-less distroless images. The sample HTTP endpoint must idempotently stop readiness/traffic and wait for the app's drain condition before returning. Ensure the grace period covers endpoint propagation, hook time, and application shutdown; test the behavior with the selected image and Kubernetes version.
-- **Pin the image by digest** (`@sha256:...`), not tag. Tags are mutable; digests are not.
-- **`PodDisruptionBudget`** for any workload that must stay available during cluster operations.
-- **`revisionHistoryLimit`** > 0 so `kubectl rollout undo` works.
+Read [references/k8s-deployment.md](references/k8s-deployment.md) for a reference Deployment manifest and its rules (`maxUnavailable: 0`, probes, `preStop` drain, digest pinning, PDB, `revisionHistoryLimit`). For chart-based deploys follow [`helm-workflows`](../helm-workflows).
 
 ### Probes that actually tell the truth
 
@@ -185,8 +126,9 @@ The `analysis` step pulls from Prometheus (or other) and fails the rollout if SL
 
 ### ECS
 
-- Use `CodeDeploy` with ECS deployment type `BLUE_GREEN` for zero-downtime + fast rollback.
-- Set `DeploymentConfiguration.MinimumHealthyPercent >= 100` and `MaximumPercent >= 200` for surge + zero-drop.
+- Prefer ECS's built-in deployment controls first: the **deployment circuit breaker** (automatic rollback on failed deployments) and ECS-native **blue/green** deployments where available in your Region/launch type; verify current support in the ECS docs.
+- Use `CodeDeploy` blue/green (deployment controller `CODE_DEPLOY`) when you need its traffic-shifting hooks and alarms. With that controller, `MinimumHealthyPercent` / `MaximumPercent` do not apply.
+- For the default rolling controller (`ECS`), set `MinimumHealthyPercent >= 100` and `MaximumPercent >= 200` for surge + zero-drop.
 - Health checks on the target group should match the readiness probe philosophy (independent of deep dependencies).
 - Use deployment alarms (CloudWatch) so rollback fires automatically on SLO breach.
 
@@ -203,25 +145,11 @@ The `analysis` step pulls from Prometheus (or other) and fails the rollout if SL
 
 ## Database migrations — the risky kind
 
-Database schema changes are the deploys most likely to corner you into a forward-only mess. Follow the **expand / contract** pattern:
+Schema changes are the deploys most likely to corner you into a forward-only mess. Follow expand / contract and the lock, backfill and rollback rules in [`database-migrations`](../database-migrations). From the deploy side:
 
-### Expand / contract
-
-1. **Expand** — additive change: new column / table / index. Old and new code both work. Deploy schema.
-2. **Code** — new code writes to new column; reads prefer new, falls back to old. Deploy. Observe.
-3. **Backfill** — populate new column for existing rows. Batched, throttled, idempotent.
-4. **Cutover** — all reads/writes now use new. Deploy.
-5. **Contract** — drop old column / table / index. Deploy schema.
-
-Each step is independently deployable and reversible. Never do expand + cutover + contract in one deploy — that is the recipe for a rollback that needs a backup restore.
-
-### Rules
-
-- Migrations run **outside** the app container, often in a dedicated job (`kubectl create job`, Flyway, Liquibase, Alembic). Not at app startup — that couples deploy health to DB availability.
-- Lock-free migrations (`CREATE INDEX CONCURRENTLY`, `ALTER TABLE ... SET NOT NULL NOT VALID` + `VALIDATE` later). Avoid full-table locks on hot tables.
-- Test the migration against a prod-size snapshot in staging. A migration that runs in 2s on a 10k-row staging can take 4h on prod.
-- Have a documented **rollback SQL** — even if it is "forward-only; revert to PITR from <time>".
-- Backups and point-in-time recovery verified **before** the migration, not discovered broken after.
+- Run migrations **outside** the app container (a dedicated job), not at app startup, so deploy health is not coupled to DB availability.
+- Never combine expand + cutover + contract in one deploy.
+- Verify backups / PITR **before** the migration and have a documented rollback, even if it is "forward-only; revert to PITR from <time>".
 
 ## Feature flags — the decoupling lever
 
@@ -285,7 +213,7 @@ During bake, do not start another risky deploy on top. One variable at a time.
 | Anti-pattern | Why it hurts |
 |--------------|--------------|
 | Deploy on Friday afternoon | No one is around to fix it |
-| Rolling deploy without canary | Mixed versions serve traffic with no abort signal |
+| Rolling deploy with no abort signal (no readiness gate, no SLO alarm) | Mixed versions serve traffic and nobody notices a bad version |
 | Liveness probe checks DB | Restart storm when DB blips |
 | Readiness probe is the same as liveness | Both lie; deploys look healthy while broken |
 | Image tag `:latest` or `v1.42` (tag, not digest) | Tag can change silently |
@@ -305,7 +233,7 @@ During bake, do not start another risky deploy on top. One variable at a time.
 - [`container-image-hardening`](../container-image-hardening) — supply-chain side of the same problem. Image integrity + digest pinning.
 - [`kubectl-workflows`](../kubectl-workflows) — dry-run-before-apply, explicit `--context`/`--namespace`. Applies to every manifest change in this skill.
 - [`awscli-workflows`](../awscli-workflows) — verify AWS deployment state with a known identity and Region.
-- [`terraform-iac-expert`](../terraform-iac-expert) — declare AWS deployments, infrastructure and rollback changes in Terraform. Use a PR, review the workspace plan and apply through Terraform Cloud in every environment.
+- [`terraform-iac-expert`](../terraform-iac-expert) — declare AWS deployments, infrastructure and rollback changes in Terraform. It owns the workflow policy and the live-incident exception.
 - [`github-actions-workflows`](../github-actions-workflows) — CI/CD pipeline patterns that implement this skill.
 - [`pr-workflow`](../pr-workflow) — PR template should include deploy risk + rollback plan.
 

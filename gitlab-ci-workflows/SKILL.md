@@ -13,51 +13,12 @@ This skill is GitLab-specific. For GitHub, see [`github-actions-workflows`](../g
 
 1. **Use `rules:` for everything, not `only/except`.** `only/except` is legacy.
 2. **Use `needs:` to make the pipeline a DAG.** Default stage-based ordering is serial; `needs:` unlocks parallelism.
-3. **`image:` pinned by digest.** Tags are mutable; digests are not. Applies to both `image:` and `services:`.
+3. **`image:` pinned by digest.** Tags are mutable; digests are not. Applies to both `image:` and `services:`. Resolve digests yourself; never paste one you did not resolve.
 4. **OIDC for cloud auth.** Never long-lived cloud keys in CI variables. GitLab ID tokens federate to AWS / GCP / Azure / Vault.
 5. **Protected variables on protected branches only.** `masked` + `protected` is the minimum; never mask a short secret (<8 chars).
-6. **`include:` templates for reuse.** Copy-paste pipeline YAML is a bug.
+6. **`include:` / `extends:` / CI/CD components for reuse.** Copy-paste pipeline YAML is a bug.
 7. **`dependencies:` / `needs:` is not artifacts.** Understand what is cache, what is artifact, what crosses job boundaries.
 8. **Use merge-request pipelines for PR CI**, not branch pipelines (keeps feedback on the MR and avoids double-runs).
-
-## File layout
-
-```
-.gitlab-ci.yml                      # entry point — usually thin; delegates via include
-ci/
-├── templates/
-│   ├── build.yml                   # reusable job definitions
-│   ├── test.yml
-│   ├── security.yml
-│   └── deploy.yml
-├── rules/
-│   └── common.yml                  # shared rule fragments
-└── scripts/
-    └── ensure-clean.sh
-```
-
-Entry point example:
-
-```yaml
-# .gitlab-ci.yml
-include:
-  - local: 'ci/templates/build.yml'
-  - local: 'ci/templates/test.yml'
-  - local: 'ci/templates/security.yml'
-  - local: 'ci/templates/deploy.yml'
-
-stages: [build, test, scan, deploy]
-
-default:
-  image: node:20.15.1-bookworm-slim@sha256:<digest>
-  interruptible: true                # allow newer pipelines to cancel this one
-  timeout: 30m
-  retry:
-    max: 2
-    when:
-      - runner_system_failure
-      - stuck_or_timeout_failure
-```
 
 ## Minimum viable pipeline
 
@@ -77,32 +38,34 @@ variables:
   FF_USE_FASTZIP: "true"
   FF_NETWORK_PER_BUILD: "true"
   GIT_STRATEGY: fetch
-  GIT_DEPTH: "20"                    # deep-enough for diff, shallow for speed
+  GIT_DEPTH: "20"                    # shallow for speed; raise it (or fetch history) if a job diffs against the target branch
 
 .cache_pnpm: &cache_pnpm
   key:
     files: [pnpm-lock.yaml]
   paths:
-    - .pnpm-store/
+    - .pnpm-store/                   # requires `pnpm config set store-dir .pnpm-store` (see jobs), else the cache stays empty
   policy: pull-push
 
 lint:
   stage: test
-  image: node:20.15.1-bookworm-slim@sha256:<digest>
+  image: node:<x.y.z>-bookworm-slim@sha256:<digest>
   cache:
     <<: *cache_pnpm                  # optional package-download cache only
   script:
     - corepack enable
+    - pnpm config set store-dir .pnpm-store
     - pnpm install --frozen-lockfile
     - pnpm lint
 
 unit-test:
   stage: test
-  image: node:20.15.1-bookworm-slim@sha256:<digest>
+  image: node:<x.y.z>-bookworm-slim@sha256:<digest>
   cache:
     <<: *cache_pnpm                  # cache miss remains correct; install from lockfile
   script:
     - corepack enable
+    - pnpm config set store-dir .pnpm-store
     - pnpm install --frozen-lockfile
     - pnpm test --reporter=junit --outputFile=reports/junit.xml
   artifacts:
@@ -117,7 +80,7 @@ Highlights:
 - `workflow.rules` controls when the whole pipeline runs. Prevents the classic "duplicate pipeline on branch + MR" problem.
 - `lint` and `unit-test` install dependencies from the lockfile in their own job; the optional package-store cache only improves download speed and is not a required handoff.
 - Images pinned with `@sha256:<digest>` (paste the real digest).
-- `interruptible: true` lets a fresh push cancel an in-flight pipeline on the same MR.
+- Add `interruptible: true` under `default:` (see [references/reuse-and-layout.md](references/reuse-and-layout.md)) so a fresh push cancels an in-flight pipeline on the same MR.
 - Cache key is file-hash-based; invalidates automatically when the lockfile changes.
 
 ## `rules:` — the new way
@@ -140,29 +103,7 @@ deploy:prod:
   <<: *deploy-prod-rules
 ```
 
-Common rule patterns:
-
-```yaml
-# Run only on MRs that touch backend files
-rules:
-  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    changes:
-      - backend/**/*
-      - Dockerfile
-      - .gitlab-ci.yml
-  - when: never
-
-# Run on default branch OR tag
-rules:
-  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  - if: $CI_COMMIT_TAG
-
-# Skip by commit message
-rules:
-  - if: $CI_COMMIT_MESSAGE =~ /\[skip ci\]/
-    when: never
-  - when: on_success
-```
+More patterns (changes filters, default branch or tag) and parent-child pipelines: [references/parent-child-and-rule-patterns.md](references/parent-child-and-rule-patterns.md).
 
 ### Don't
 
@@ -239,106 +180,6 @@ cache:
 - `policy: pull` for read-only consumers; `pull-push` for jobs that may refresh the optional cache.
 - Avoid `policy: push` on everything — causes concurrent overwrites.
 
-### Artifacts with reports
-
-Special artifact types integrate with GitLab UI:
-
-```yaml
-artifacts:
-  when: always
-  paths: [reports/]
-  reports:
-    junit: reports/junit.xml
-    codequality: reports/gl-code-quality.json
-    sast: reports/gl-sast.json
-    dependency_scanning: reports/gl-dependency-scanning.json
-    container_scanning: reports/gl-container-scanning.json
-    coverage_report:
-      coverage_format: cobertura
-      path: reports/coverage.xml
-```
-
-GitLab MR UI highlights regressions automatically when the reports are uploaded.
-
-## `include:` templates — DRY pipelines
-
-```yaml
-# ci/templates/test.yml
-.test-template:
-  image: node:20.15.1-bookworm-slim@sha256:<digest>
-  cache:
-    key:
-      files: [pnpm-lock.yaml]
-    paths: [.pnpm-store/]
-    policy: pull-push                 # optional download cache only
-  before_script:
-    - corepack enable
-    - pnpm install --frozen-lockfile
-
-unit-test:
-  extends: .test-template
-  stage: test
-  script:
-    - pnpm test
-
-integration-test:
-  extends: .test-template
-  stage: test
-  services:
-    - name: postgres:16-alpine@sha256:<digest>
-      alias: postgres
-  variables:
-    POSTGRES_PASSWORD: pgpass
-  script:
-    - pnpm test:integration
-```
-
-Use `extends:` for inheritance. Use `!reference [.template, key]` to pick up specific fragments. Use `include:` to pull templates from other repos (lock by Git ref, not `master`).
-
-```yaml
-include:
-  - project: 'platform/ci-templates'
-    ref: v2.14.0                     # never @master
-    file: '/templates/node.yml'
-```
-
-Pin `ref:` to a tag or commit SHA — same rule as pinning third-party actions on GitHub.
-
-## Parent-child pipelines for monorepos
-
-For a monorepo where each service has its own pipeline:
-
-```yaml
-# Parent .gitlab-ci.yml
-workflow:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-
-stages: [trigger]
-
-api:
-  stage: trigger
-  trigger:
-    include: services/api/.gitlab-ci.yml
-    strategy: depend                 # fails parent if child fails
-  rules:
-    - changes:
-        - services/api/**/*
-        - ci/templates/**/*
-
-web:
-  stage: trigger
-  trigger:
-    include: services/web/.gitlab-ci.yml
-    strategy: depend
-  rules:
-    - changes:
-        - services/web/**/*
-```
-
-Child pipelines run in parallel; each service only builds when its files change.
-
 ## OIDC cloud authentication
 
 Use provider federation with narrowly scoped trust claims; do not place long-lived cloud keys in CI variables. Detailed AWS, GCP, and Vault patterns are in [references/oidc-cloud-auth.md](references/oidc-cloud-auth.md). Bind trust to the exact project and protected ref/environment, keep token audience exact, and grant only the deployment permissions required.
@@ -372,75 +213,15 @@ Protected environments in the project settings:
 - Allowed to deploy: specific maintainers.
 - Approval rules (Ultimate tier).
 
-## Security scanning — built-ins
+## Which reference to load
 
-GitLab ships templates for SAST, DAST, dependency scanning, container scanning, secret detection, IaC scanning.
-
-```yaml
-include:
-  - template: Security/SAST.gitlab-ci.yml
-  - template: Security/Secret-Detection.gitlab-ci.yml
-  - template: Security/Dependency-Scanning.gitlab-ci.yml
-  - template: Security/Container-Scanning.gitlab-ci.yml
-  - template: Security/IaC-Scanning.gitlab-ci.yml
-```
-
-Customize via variables:
-
-```yaml
-variables:
-  SAST_EXCLUDED_PATHS: "spec, test, tests, tmp, node_modules"
-  SECRET_DETECTION_EXCLUDED_PATHS: "fixtures, testdata"
-  CS_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
-```
-
-Complement with [`container-image-hardening`](../container-image-hardening) and [`security-hardening`](../security-hardening).
-
-## Runner discipline
-
-- **SaaS shared runners** for OSS and simple cases — cheap, autoscaling, no ops.
-- **Self-hosted Kubernetes executor** for enterprise and scale — private networks, cost control, custom images.
-- **Never run privileged containers** unless required for Docker-in-Docker. Prefer Kaniko, Buildah, or BuildKit rootless.
-- **Tag runners** and pin jobs to tags: `tags: [k8s, linux]`. Prevents accidental scheduling on a mismatched runner.
-- **Resource limits** in runner config — per-job CPU / memory caps.
-
-## Docker image builds — prefer Kaniko or BuildKit rootless
-
-Avoid privileged Docker-in-Docker where possible.
-
-```yaml
-build:image:
-  stage: build
-  image: gcr.io/kaniko-project/executor:v1.23.2-debug@sha256:<digest>
-  script:
-    - /kaniko/executor
-      --context=$CI_PROJECT_DIR
-      --dockerfile=$CI_PROJECT_DIR/Dockerfile
-      --destination=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
-      --digestfile=image.digest
-  artifacts:
-    paths: [image.digest]
-```
-
-See [`container-image-hardening`](../container-image-hardening) for the broader image discipline — signing, SBOM, distroless base, etc.
-
-## Performance
-
-- **Use `needs:`** — parallelize aggressively.
-- **Cache lockfile-hashed.**
-- **`GIT_DEPTH` small** — shallow clone unless you need history.
-- **`GIT_STRATEGY: fetch`** — reuse working dir.
-- **Interruptible jobs** — cancel stale MR runs.
-- **Child pipelines** for monorepo.
-- **Self-hosted runners with warm caches** for tight feedback.
-- **Profile** with `CI_PIPELINE_DURATION` in the pipeline detail page; find the long-tail jobs.
-
-## Cost control
-
-- Pin `timeout:` so a runaway job doesn't consume all minutes.
-- Use `interruptible: true` + MR pipeline rules to prevent duplicate branch+MR pipelines.
-- Review `Minutes usage` monthly: Group / Project Settings → Billing.
-- Archive job logs older than N months; don't keep artifacts longer than needed.
+| Situation | Read |
+|-----------|------|
+| Splitting `.gitlab-ci.yml` into files, `include:`/`extends:`, CI/CD components with `spec:inputs` | [references/reuse-and-layout.md](references/reuse-and-layout.md) |
+| Cloud auth detail (AWS, GCP, Vault) | [references/oidc-cloud-auth.md](references/oidc-cloud-auth.md) |
+| Monorepo child pipelines, extra `rules:` patterns | [references/parent-child-and-rule-patterns.md](references/parent-child-and-rule-patterns.md) |
+| JUnit/coverage/scan report artifacts, built-in SAST/secret/dependency/container scanning | [references/security-and-reports.md](references/security-and-reports.md) |
+| Runners, building images without privileged DinD (Kaniko is archived), speed and cost | [references/runners-and-image-builds.md](references/runners-and-image-builds.md) |
 
 ## Anti-patterns
 
@@ -455,7 +236,8 @@ See [`container-image-hardening`](../container-image-hardening) for the broader 
 | `allow_failure: true` on a blocking check | Hides regressions |
 | `retry:` on everything | Masks flaky tests; costs minutes |
 | Cache without a lockfile hash key | Stale deps; mysterious failures |
-| `dind` (Docker-in-Docker) with `privileged: true` | Security + cost; Kaniko / BuildKit rootless usually wins |
+| `dind` (Docker-in-Docker) with `privileged: true` | Security + cost; BuildKit rootless or Buildah usually wins |
+| New pipelines on the archived Kaniko image | No security fixes since June 2025 |
 | `ref:` on imported templates is `master` | Mutable; upstream change breaks your pipeline silently |
 | Protected variables exposed to all branches | Secrets leak via MR from a fork or branch |
 
@@ -485,6 +267,6 @@ Every pipeline should satisfy:
 - [ ] Cache keys include the lockfile hash; `policy` matches the job's role (install vs consumer).
 - [ ] Artifacts retention set; old artifacts pruned.
 - [ ] Built-in security templates (SAST / Secret / Dependency / Container) included for the languages in use.
-- [ ] No `privileged: true` / `dind` unless justified; prefer Kaniko or BuildKit rootless.
+- [ ] No `privileged: true` / `dind` unless justified; prefer BuildKit rootless or Buildah, not archived Kaniko.
 - [ ] `interruptible: true` on jobs where cancellation on a new push is OK.
 - [ ] Timeouts set per job; `retry:` limited to runner-side flakes.

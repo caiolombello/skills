@@ -24,10 +24,20 @@ Pair with `verification-before-completion`, `git-hygiene`, `pr-workflow`, and `u
 1. Inspect working tree:
 
    ```bash
-   git status
+   git status -sb
    git diff --stat
-   git diff
    ```
+
+   Read targeted files rather than the full `git diff` on a large branch.
+
+   Then establish the base and what is unpublished (`<base>` is the branch this work targets):
+
+   ```bash
+   git log --oneline <base>..HEAD      # commits this branch adds
+   git log --oneline @{upstream}..HEAD # unpushed commits (needs an upstream)
+   ```
+
+   Note divergence from `<base>` (`git status -sb` shows ahead/behind the upstream); a PR or merge choice depends on it.
 
 2. Run agreed verification:
 
@@ -80,7 +90,7 @@ Offer explicit safe options:
 1. Open PR/MR — use `pr-workflow`.
 2. Commit remaining changes — only if the user asked for commits.
 3. Keep branch/worktree for later.
-4. Merge locally — only if requested and safe.
+4. Merge locally — only if requested and safe: fast-forward, or `--no-ff` when the project prefers merge commits (see [`git-hygiene`](../git-hygiene)), not into a protected branch, and tests green on the merged result.
 
 Do not push, merge, delete, or clean up just because the branch is finished.
 Do not offer discard as a routine completion choice. Discuss discard only when
@@ -111,7 +121,11 @@ Capture workspace provenance while still inside the worktree:
 GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
 GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
 WORKTREE_PATH=$(git rev-parse --show-toplevel)
+# In a linked worktree the two differ; equal means this is the main checkout.
+[ "$GIT_DIR" != "$GIT_COMMON" ] || echo "main checkout, not a linked worktree: do not remove"
 ```
+
+If the guard prints that message, stop: there is no linked worktree to remove.
 
 Safe path after merge or a confirmed discard decision, run from outside the
 worktree:
@@ -133,7 +147,7 @@ Before opening a PR/MR:
 - [ ] Branch is up to date enough for review or conflicts are disclosed.
 - [ ] Tests/build/lint status is known.
 - [ ] PR title uses the repo's convention.
-- [ ] Body explains why, verification, and risks.
+- [ ] Body explains why, verification, and risks (when a PR is authorized).
 - [ ] Screenshots/logs are included if useful.
 - [ ] Secrets and generated artifacts are not included.
 

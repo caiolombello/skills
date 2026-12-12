@@ -10,7 +10,7 @@ Keep personal preferences in the user's global instructions. Put verified projec
 - Name sensitive boundaries, actual owners/approval requirements, and necessary checks with real paths/commands. State unknown/unconfigured controls honestly.
 - Explain paths to skip and their reason, such as generated/vendor payloads with a verified source of truth. Exclusions cannot hide a risk introduced by the change; follow sources/consumers where necessary.
 - Require supported findings: trigger, consequence, real file/line, reviewed version, and introduced/pre-existing/uncertain status. Keep material questions separate from confirmed defects. Do not require a quota of comments or nits.
-- Re-review the incremental diff and affected findings, retain dispositions, and reassess after three corrective rounds without convergence. An ended loop does not approve unresolved risk.
+- Re-review the incremental diff and affected findings, retain dispositions, and follow the bounded corrective loop in [`code-review`](../../code-review/SKILL.md). An ended loop does not approve unresolved risk.
 
 ## Small adaptable outline
 

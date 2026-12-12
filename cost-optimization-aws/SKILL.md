@@ -24,9 +24,9 @@ Teams skip to step 2 and optimize the wrong thing. Step 1 is load-bearing.
 
 ### Enable the Cost and Usage Report (CUR)
 
-Cost Explorer is nice for humans; CUR is nice for queries. Enable:
+Cost Explorer is nice for humans; CUR is nice for queries. AWS now recommends **Data Exports** (CUR 2.0) over the legacy CUR; use it for new setups, and use **Cost Optimization Hub** for AWS-generated savings recommendations. Enable:
 
-- **CUR → S3 (with Athena integration)**. Hourly granularity, resource-level detail, tags.
+- **Data Exports / CUR → S3 (with Athena integration)**. Hourly granularity, resource-level detail, tags.
 - **Partitioning in Athena** by `year` and `month`.
 - Retention: 13 months minimum for year-over-year comparison.
 
@@ -71,6 +71,9 @@ Addressed in this order, these typically cover 80% of the savings on a typical b
 6. **CloudWatch Logs** — high retention on DEBUG logs; missing log-class filters.
 7. **Unused Reserved Instances / Savings Plans coverage** — paying for unused commitments, or no commitment on stable baseline.
 8. **Dev / staging accounts running 24/7** — schedule to off-hours.
+9. **Public IPv4 addresses** — every public IPv4 is billed hourly (about $0.005/h per address); inventory and remove idle ones, prefer IPv6 or private connectivity.
+10. **Extended-support fees** — EKS and RDS versions past standard support are charged extra; track version end-of-support dates.
+11. **Backups and snapshots** — AWS Backup and snapshot retention with no lifecycle (move to cold storage, expire what is no longer needed).
 
 ### EC2 right-sizing
 
@@ -92,7 +95,7 @@ Tactics:
 - **Spot**: 60-90% discount, can be reclaimed with ~2-minute notice.
 - Good for: batch jobs, stateless workers, K8s worker nodes (via Karpenter / Cluster Autoscaler).
 - Bad for: single-instance services, long-running stateful workloads, anything that cannot tolerate termination.
-- Use **Spot Placement Score** to pick instance family + AZ combinations with low interruption rates.
+- Use **Spot Placement Score** to pick Regions/AZs with a high likelihood of fulfilling the requested capacity, and **Spot Advisor** for interruption-rate bands.
 
 ### Savings Plans vs Reserved Instances
 
@@ -103,7 +106,7 @@ Tactics:
 | **Standard RI** | One instance family + region + OS | 1-3y | Up to ~72% |
 | **Convertible RI** | Swappable family | 1-3y | Up to ~66% |
 
-Modern advice: **Compute Savings Plans** for most stable baseline. Do not commit above ~70% of steady-state usage; leave room for the fleet to shrink.
+Modern advice: **Compute Savings Plans** for most stable baseline. Size the commitment to the stable baseline and leave room for the fleet to shrink.
 
 For a new workload, establish a credible usage baseline and shrink/migration scenarios before recommending a commitment. A fixed observation period or coverage percentage is not universally appropriate. Verify current pricing, eligible services, Region, term and account discounts; a recommendation does not authorize a purchase.
 
@@ -152,7 +155,7 @@ Alternatives:
 - **VPC endpoints** for AWS service calls (see above).
 - **NAT instance** for dev / low-traffic: cheaper, less managed, HA is manual.
 - **Private subnets without NAT** for workloads that genuinely do not need internet — fully private RDS, Lambda in VPC without egress.
-- **Shared NAT Gateway** across accounts via Transit Gateway — consolidate.
+- **Shared NAT Gateway** across accounts via Transit Gateway — consolidate only after comparing the Transit Gateway per-GB data processing charge with the NAT savings.
 
 ### CloudWatch Logs
 
@@ -203,7 +206,7 @@ Scan for candidates below. Age or lack of traffic alone does not authorize delet
 - Load balancers with zero healthy targets for N days → delete.
 - NAT Gateways in subnets with zero traffic for N days → investigate.
 - S3 buckets with no `LifecycleConfiguration` → flag.
-- Stopped EC2 instances older than 30 days → delete.
+- Stopped EC2 instances older than 30 days → candidates; snapshot or AMI first and confirm the owner before deletion.
 - AMIs + snapshots not referenced by any launch template → delete.
 - Orphaned security groups / IAM roles / CloudWatch log groups.
 
@@ -262,7 +265,7 @@ A cost spike is an incident if it would blow the month's budget before month end
 - Migrate to Graviton (ARM) base instances.
 - Adopt Karpenter on EKS for node consolidation + Spot.
 - Move long-term logs from CloudWatch to S3 + Infrequent Access.
-- Purchase Compute Savings Plans at 60-70% coverage.
+- Purchase Compute Savings Plans sized to the verified stable baseline.
 - Re-architect high-egress pipelines (CloudFront, cross-region dedup).
 
 ## Anti-patterns
@@ -287,7 +290,7 @@ A cost spike is an incident if it would blow the month's budget before month end
 ## Interaction with other skills
 
 - [`awscli-workflows`](../awscli-workflows) — inventory and verify cost-related resources.
-- [`terraform-iac-expert`](../terraform-iac-expert) — manage AWS infrastructure changes through a Terraform PR and Terraform Cloud. Define cost-aware defaults and tags in modules.
+- [`terraform-iac-expert`](../terraform-iac-expert) — manage AWS infrastructure changes through the Terraform workflow it defines. Define cost-aware defaults and tags in modules.
 - [`disaster-recovery`](../disaster-recovery) — cost-cutting must not erode backup / restore capability.
 - [`observability`](../observability) — cost alerts are a kind of SLO; bill anomalies are their own signal.
 - [`incident-response`](../incident-response) — major cost spikes are incidents.
@@ -300,13 +303,13 @@ A cost spike is an incident if it would blow the month's budget before month end
 
 Monthly FinOps hygiene:
 
-- [ ] CUR enabled; Athena + Grafana/QuickSight dashboard up to date.
+- [ ] Data Exports / CUR enabled; Athena + Grafana/QuickSight dashboard up to date.
 - [ ] Canonical tags enforced via Terraform + SCP; untagged resources audited.
 - [ ] Unit-cost metric (cost / active user / request / order) tracked; trend is flat or down.
 - [ ] Cost Anomaly Detection active; alerts routed to owners.
 - [ ] Monthly orphan sweep ran and closed out.
 - [ ] Top 20 spenders reviewed for right-sizing opportunity.
-- [ ] Savings Plan / RI coverage at 60-70% of steady-state compute.
+- [ ] Savings Plan / RI commitment sized to the verified stable baseline, not a fixed percentage.
 - [ ] CloudWatch Logs retention set per log group.
 - [ ] S3 lifecycle rules present on all buckets; multipart uploads aborted.
 - [ ] VPC endpoints configured for S3, DynamoDB, ECR, Secrets Manager, CloudWatch Logs.
