@@ -80,17 +80,20 @@ ln -sfn "$PWD/deploy-safety" ~/.agents/skills/deploy-safety
 
 ### Migrate from an old bulk install
 
-If Claude/OpenCode/Gemini/Kiro still have dozens of skills from a previous "install everything", prune **only** symlinks that point into this repo and are not in the keep manifests (real dirs and external skills are preserved):
+If Claude/OpenCode/Gemini/Kiro still have dozens of skills from a previous "install everything", prune **only** symlinks that point into this repo and are not in a keep manifest (real dirs and external skills are preserved). By default every `install-manifests/*.txt` profile counts as keep, so only links to skills that left the manifests are removed. Add `--codex-keep-only` to shrink to the always-on set (`codex-keep.txt` + optional `codex-keep.local.txt`):
 
 ```bash
-# dry-run
+# dry-run: remove links to skills no longer in any manifest
 ./install-manifests/prune-stale-installs.sh
 
-# apply
-./install-manifests/prune-stale-installs.sh --apply
+# dry-run: shrink to the always-on keep-set
+./install-manifests/prune-stale-installs.sh --codex-keep-only
+
+# apply (add --apply to either form after reviewing the dry-run)
+./install-manifests/prune-stale-installs.sh --codex-keep-only --apply
 ```
 
-Then re-link the keep-set from `install-manifests/codex-keep.txt` (+ optional `codex-keep.local.txt`).
+After a `--codex-keep-only` prune, re-link on-demand skills individually when a domain becomes active.
 
 ### Anti-pattern: install everything
 

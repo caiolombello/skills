@@ -1,6 +1,7 @@
 # Provider setup
 
-Reviewed against official documentation on 2026-10-02. Install only the skills
+Reviewed against official documentation on 2026-10-02; client versions named
+below are a snapshot from that review, not the current releases. Install only the skills
 you need. This setup copies skills or exposes the optional frontend plugin;
 it does not install providers, run hooks, configure models, change permissions,
 or grant connector access. Python 3.9+ and Git are the only prerequisites for
@@ -213,8 +214,8 @@ claude plugin install caio-frontend@caio-skills
 Invoke `/caio-frontend:frontend-design` in Claude. Update with the provider's
 marketplace/update mechanism rather than the copy installer's rollback.
 
-Codex CLI 0.159.0 advertises these native commands (availability differs across
-surfaces/versions):
+At that review, Codex CLI 0.159.0 advertised these native commands (availability
+differs across surfaces/versions; check `codex plugin --help` on yours):
 
 ```sh
 codex plugin marketplace add caiolombello/skills
@@ -282,9 +283,9 @@ are not available in this executor; the compatible shape was checked against
 official documentation and coordinator-provided skill guidance. Portable
 manifest/schema fields and local paths are inspected, but Codex/Cursor/Kiro
 runtime activation has not been certified. Codex's native catalog query returned
-no available entries, so it did not confirm discovery. Claude 2.1.284 passed
+no available entries, so it did not confirm discovery. At that review, Claude 2.1.284 passed
 strict package and marketplace validation and completed native marketplace
-add/install/list in an isolated `CLAUDE_CONFIG_DIR`; version 0.1.0 was enabled
+add/install/list in an isolated `CLAUDE_CONFIG_DIR`; package version 0.1.0 (current at the time) was enabled
 and its cached skill payload matched the reviewed bundle. No model was launched
 and no real provider account configuration was changed.
 Linux filesystem behavior was tested; Windows, remote/cloud and device UI were
