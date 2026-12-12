@@ -1,10 +1,10 @@
 ---
 name: awscli-workflows
-description: Use whenever running the AWS CLI. Use it for inventory, diagnosis and verification with an explicit profile and region. Route AWS infrastructure changes and deployments through Terraform, a PR and Terraform Cloud.
+description: Use when running the AWS CLI for inventory, diagnosis or verification with an explicit profile and Region. Infrastructure changes go through Terraform, not the CLI (see terraform-iac-expert).
 ---
 # awscli-workflows
 
-Use AWS CLI for inventory, diagnosis and verification. Create, update, delete and deploy AWS infrastructure through [terraform-iac-expert](../terraform-iac-expert/SKILL.md). Open a Terraform PR and apply exclusively through the authorized Terraform Cloud workflow in every environment.
+Use AWS CLI for inventory, diagnosis and verification. Create, update, delete and deploy AWS infrastructure through [terraform-iac-expert](../terraform-iac-expert/SKILL.md), which owns the workflow policy and the live-incident exception.
 
 ## Non-negotiables
 
@@ -25,7 +25,7 @@ Confirm:
 - `Arn` is the expected principal (user, role, SSO session).
 - Region is the expected one.
 
-For SSO profiles, if the call returns `Unable to locate credentials`:
+For SSO profiles, if the call returns `Error loading SSO Token` or `Token has expired`:
 ```bash
 aws sso login --profile <profile>
 ```
@@ -129,11 +129,11 @@ For very large outputs, use `--max-items` and `--starting-token` for pagination 
 
 - Region and identity can drift between profiles. Verify the target account and principal, and pass the target Region explicitly.
 - Use bounded pagination or backoff when a read is throttled.
-- After an authorized Terraform Cloud apply, re-query if the result could be affected by propagation delay.
+- After an authorized apply, re-query if the result could be affected by propagation delay.
 - In a single-quoted JMESPath expression, keep backtick literals inside the shell quotes.
 
 ## Pre-flight checklist
 
-- [ ] The command queries metadata, diagnoses behavior or verifies a result. Infrastructure changes follow the Terraform PR and Terraform Cloud workflow.
+- [ ] The command queries metadata, diagnoses behavior or verifies a result. Infrastructure changes follow [terraform-iac-expert](../terraform-iac-expert/SKILL.md).
 - [ ] Profile and target Region are explicit where applicable, and caller identity is verified.
 - [ ] Output is bounded, secrets are excluded and the interactive pager is disabled.

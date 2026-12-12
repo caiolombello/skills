@@ -65,7 +65,7 @@ Avoid complex logic inside a "stack"; push it into the module when it makes sens
 ### Remote state is mandatory
 
 Requirements:
-- State locking (avoid concurrent writes)
+- State locking (avoid concurrent writes). For the S3 backend use native locking (`use_lockfile = true`, Terraform 1.10+); DynamoDB-based locking is deprecated
 - Encryption at rest
 - Minimal access control (RBAC)
 
@@ -73,6 +73,7 @@ Requirements:
 
 - No secrets in `*.tfvars`, `*.tfstate`, or outputs without `sensitive = true`
 - Integrate with Vault / SSM / Secrets Manager
+- On Terraform 1.10+ prefer ephemeral values, and on 1.11+ write-only arguments, so secrets are not stored in state (where the provider supports them)
 - Use data sources carefully
 
 ### Per-environment isolation
@@ -186,7 +187,7 @@ Required:
 1. `terraform fmt -check`
 2. `terraform validate`
 3. `tflint`
-4. `tfsec` (or Checkov)
+4. `trivy config` (tfsec is now part of Trivy; Checkov is an alternative)
 5. `terraform plan` with a PR comment (plan visible and auditable)
 
 ### Clear separation: Plan vs Apply
@@ -208,7 +209,7 @@ Use Open Policy Agent (OPA) / Conftest or Sentinel for rules like:
 
 ### Static testing
 
-- lint + security scanners (`fmt`, `validate`, `tflint`, `tfsec`)
+- lint + security scanners (`fmt`, `validate`, `tflint`, `trivy config`)
 
 ### Module testing
 
@@ -663,7 +664,7 @@ tflint --init
 tflint
 
 # Security scanning
-tfsec .
+trivy config .
 # or
 checkov -d .
 ```

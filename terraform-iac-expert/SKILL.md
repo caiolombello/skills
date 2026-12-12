@@ -1,16 +1,20 @@
 ---
 name: terraform-iac-expert
-description: Use for Terraform/OpenTofu and AWS infrastructure changes or deployments. Covers module APIs, granular rule-group configuration, state, validation, PR plans and Terraform Cloud applies on AWS.
+description: Use when changing Terraform code or AWS infrastructure through IaC. Covers module design, state, validation, PR plans and the apply workflow. Not for read-only AWS inventory (use awscli-workflows).
 ---
 # Terraform IaC Expert
 
 Provides specialist guidance on Terraform Infrastructure as Code, covering module design, project structure, state management, testing, governance and security.
 
-## AWS changes and deployments
+## Workflow policy (AWS changes and deployments)
 
-- Declare AWS infrastructure changes and deployments in Terraform for every environment, including sandboxes, homologation and production. Open a PR and review the speculative plan for the exact revision in each affected Terraform Cloud workspace.
-- Apply exclusively through the authorized Terraform Cloud workflow. A merge, green CI or a successful plan alone does not authorize apply. Use [awscli-workflows](../awscli-workflows/SKILL.md) for inventory, diagnosis and verification. Avoid direct changes through the AWS CLI, console, SDKs or Terraform provisioners.
+This is the single statement of the Terraform-first policy. Other skills link here instead of restating it. Organizations with a different pipeline can replace this section; the rest of the skill does not depend on it.
+
+- Declare AWS infrastructure changes and deployments in Terraform for every environment, including sandboxes, homologation and production. Open a PR and review the speculative plan for the exact revision in each affected workspace.
+- Apply only through the authorized pipeline (for example HCP Terraform, formerly Terraform Cloud, or the organization's equivalent). A merge, green CI or a successful plan alone does not authorize apply. Use [awscli-workflows](../awscli-workflows/SKILL.md) for inventory, diagnosis and verification. Avoid direct changes through the AWS CLI, console, SDKs or provisioners.
+- Live-incident exception: when an authorized incident commander needs containment faster than the pipeline allows, a scoped direct change is allowed. Record who changed what and why, keep it minimal and reversible, and reconcile it into Terraform (PR, plan showing no unexpected drift) once the incident is stable. Never use this path for routine work or to skip review.
 - Check the owning stack and state for existing resources before changing them. Use supported import or refactoring mechanisms when adopting or moving resources. When the provider cannot express a desired change, document the gap and check supported declarative options before proposing any separately authorized workflow.
+- HCP Terraform runs Terraform, not OpenTofu. For OpenTofu, use the pipeline that your organization has approved for it; module, state and validation guidance below applies to both.
 
 ## Parameterize module inputs and rule groups
 
@@ -20,51 +24,7 @@ Provides specialist guidance on Terraform Infrastructure as Code, covering modul
 
 ## How to use this skill
 
-1. **Identify the problem or scenario**
-   - What is the core question (module design, project structure, state management, etc.)?
-   - Is there specific context (cloud provider, current setup)?
-
-2. **Consult the relevant best practices**
-   - Read `references/best-practices.md` for detailed guidance (project structure, module design, state, testing, governance, anti-patterns, module templates).
-   - Fall back to upstream references (HashiCorp docs, Gruntwork, Terraform Registry) when needed.
-
-3. **Provide a structured answer**
-   - Answer the user's question directly.
-   - Reference specific best practices from the knowledge base.
-   - Provide concrete, actionable recommendations.
-   - Include code examples or file-structure diagrams when relevant.
-   - Offer a prioritized action plan or checklist.
-
-## Response structure
-
-When answering Terraform questions, follow this format:
-
-### 1. Analysis (internal)
-
-Before answering, identify:
-- Core problem
-- Relevant best practices from the knowledge base
-- Cloud provider and current-setup context
-- Structure of the response
-
-### 2. Full answer
-
-Include:
-- **Direct answer** to the problem
-- **Specific references** to best practices
-- **Concrete, actionable recommendations**
-- **Code / structure examples** when applicable
-- **Prioritized action plan**
-- **Provider- or setup-specific considerations**
-
-### 3. For module design
-
-When the question asks for a module design or blueprint, provide the full structure:
-- Suggested variables (with types and validations)
-- Recommended outputs
-- File layout
-- Usage example in a "live" stack
-- Naming conventions and tags
+Read `references/best-practices.md` for project structure, module design, state, testing, governance and anti-patterns. For a module design request, provide variables (types and validations), outputs, file layout, a usage example in a live stack, and naming and tags.
 
 ## When NOT to use this skill
 
