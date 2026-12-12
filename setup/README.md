@@ -56,8 +56,8 @@ checkout, skill folders matched by `.gitignore` or `.git/info/exclude` (not the
 user's global excludes) are private: doctor validates them and lists them
 separately, but they are not part of the public skill set, profiles or catalog,
 and a public link into one is reported like a missing target, as in CI.
-`node_modules`, `__pycache__`, `*.pyc` and `.DS_Store` inside a skill are
-ignored. `--strict` also fails on warnings; default exit codes are 0 for no blocking errors, 1 for
+`node_modules`, `__pycache__`, `*.pyc` and `.DS_Store` inside a source skill are
+ignored. A checkout that git cannot inspect is an error rather than a guess. `--strict` also fails on warnings; default exit codes are 0 for no blocking errors, 1 for
 findings with errors, and 2 for invalid invocation or an unreadable root.
 
 `--installed` explicitly opts into known local provider roots and installer
@@ -114,8 +114,11 @@ python3 setup/install.py --provider codex --manifest install-manifests/frontend.
 python3 setup/install.py --provider codex --manifest install-manifests/frontend.txt --apply
 ```
 
-Updates compare complete source trees with managed installed snapshots, ignoring
-`__pycache__`, `*.pyc`, `.DS_Store` and `node_modules`, which are never copied.
+Updates compare complete source trees with managed installed snapshots.
+`__pycache__`, `*.pyc`, `.DS_Store` and `node_modules` in the source are never
+copied. In an installed copy, only what running a skill creates is tolerated
+(`__pycache__` folders holding only `*.pyc`, and `.DS_Store`); anything else
+there, `node_modules` included, counts as a local edit and is preserved.
 No-op reruns produce no new transaction. A managed copy deleted by hand is
 installed again. A changed copy is backed up before replacing
 it. State, backups and transaction journals are in
