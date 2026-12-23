@@ -1,0 +1,4 @@
+interface:
+  display_name: "Search Skill Catalog"
+  short_description: "Find the right skill in your local library"
+  default_prompt: "Use $search-skill-catalog to find and load the skill in my library that fits this task."

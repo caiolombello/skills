@@ -338,6 +338,19 @@
       "avoid": [
         "security-investigation"
       ]
+    },
+    {
+      "id": "search-catalog-positive",
+      "prompt": "None of my installed skills covers Backstage templates. Check whether my skill library has one and use it.",
+      "primary": "search-skill-catalog"
+    },
+    {
+      "id": "search-catalog-near-miss",
+      "prompt": "Write a new skill that teaches our release checklist and test its trigger.",
+      "primary": "skill-creator",
+      "avoid": [
+        "search-skill-catalog"
+      ]
     }
   ]
 }
