@@ -304,6 +304,40 @@
       "avoid": [
         "web-discoverability"
       ]
+    },
+    {
+      "id": "security-investigation-ip",
+      "prompt": "203.0.113.50 made 4,000 login attempts on our VPS and one worked. Who is this IP, what is its reputation, and how bad is it?",
+      "primary": "security-investigation"
+    },
+    {
+      "id": "security-investigation-reach",
+      "prompt": "The scanner rated this exposed debug endpoint Low, but it prints a CI token. Could an attacker reach production from it? Set the real criticality.",
+      "primary": "security-investigation"
+    },
+    {
+      "id": "security-investigation-aws-near-miss",
+      "prompt": "GuardDuty reports instance role credentials used from an external IP. Scope the AWS account and contain it.",
+      "primary": "aws-security-incident-response",
+      "avoid": [
+        "incident-triage"
+      ]
+    },
+    {
+      "id": "security-investigation-ops-near-miss",
+      "prompt": "Alertmanager says checkout pods are OOMKilled after today's deploy. Triage it.",
+      "primary": "incident-triage",
+      "avoid": [
+        "security-investigation"
+      ]
+    },
+    {
+      "id": "security-investigation-code-near-miss",
+      "prompt": "Review this repository's upload handler for vulnerabilities and tell me what a low-privilege user can abuse.",
+      "primary": "security-audit",
+      "avoid": [
+        "security-investigation"
+      ]
     }
   ]
 }

@@ -60,7 +60,7 @@ Rules of thumb:
 
 Severity is a prior, not a decision. Escalate a Medium on a production identity
 with other anomalies; do not downgrade a Low on a resource that can reach
-sensitive data until you know what it can reach.
+sensitive data until you know what it can reach ([reach-analysis.md](reach-analysis.md)).
 
 ### Attack sequence findings (Extended Threat Detection)
 

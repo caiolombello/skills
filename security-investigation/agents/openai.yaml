@@ -1,0 +1,4 @@
+interface:
+  display_name: "Security Investigation"
+  short_description: "Investigate suspicious activity and rate its reach"
+  default_prompt: "Use $security-investigation to investigate this suspicious activity, enrich its indicators, and rate severity by where the attacker could get."

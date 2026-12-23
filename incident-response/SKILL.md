@@ -20,9 +20,11 @@ This skill covers the operational discipline of running a live incident. It is d
 ### When NOT to apply
 
 - Debugging in dev / staging with no user impact → [`diagnose`](../diagnose).
-- Suspected malicious activity or AWS credential/resource compromise → use
-  [`aws-security-incident-response`](../aws-security-incident-response) for the
-  security investigation and containment; keep this skill for IC, severity,
+- Suspected malicious activity → use
+  [`security-investigation`](../security-investigation) for evidence, indicators,
+  and severity, plus
+  [`aws-security-incident-response`](../aws-security-incident-response) for AWS
+  credential or resource compromise; keep this skill for IC, severity,
   communications, and the shared timeline.
 - Pre-incident capacity planning → [`observability`](../observability).
 - Feature work under normal development → [`incremental-implementation`](../incremental-implementation).
@@ -76,6 +78,14 @@ Canonical SRE-style scale (adjust to the org):
 | SEV-4 | Cosmetic / no user impact (e.g. internal dashboard stale). | Normal backlog |
 
 **Communicate severity.** Silent severity guessing is a common failure.
+
+**Security events do not fit this table.** A stolen credential can have no
+user-visible impact and still lead to everything. When malice is suspected, take
+the severity from
+[reach-based severity](../security-investigation/references/reach-based-severity.md):
+the higher of demonstrated impact and credible reach. Do not downgrade because
+users see nothing. The status-page deadlines above do not apply: the security
+lead and legal decide disclosure.
 
 Checks before settling on severity:
 - [ ] Is there a user-visible error right now? How many users? What fraction?
@@ -255,6 +265,7 @@ Use [`awscli-workflows`](../awscli-workflows) for AWS diagnosis and [`terraform-
 - [`aws-security-incident-response`](../aws-security-incident-response) — owns
   AWS evidence preservation, compromise scoping, containment, eradication, and
   recovery. This skill still owns incident command and stakeholder cadence.
+- [`security-investigation`](../security-investigation) — evidence, indicators, and severity when malice is suspected, on any platform.
 - [`diagnose`](../diagnose) — after stabilization, use `diagnose` to root-cause properly. The regression test from `diagnose` becomes the "add a test" action item.
 - [`observability`](../observability) — if detection took too long, action items come from here (SLI gaps, alert misses, missing dashboards).
 - [`deploy-safety`](../deploy-safety) — "rollback first" is the core mitigation; `deploy-safety` defines what "safe rollback" actually means per deploy.

@@ -5,6 +5,7 @@ terraform-iac-expert
 aws-security-architecture
 aws-security-posture
 aws-security-incident-response
+security-investigation
 cost-optimization-aws
 deploy-safety
 disaster-recovery

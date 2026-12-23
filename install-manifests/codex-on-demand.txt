@@ -18,6 +18,7 @@ architecture-diagrams
 aws-security-architecture
 aws-security-posture
 aws-security-incident-response
+security-investigation
 blog-posting
 pr-followup
 computer-use

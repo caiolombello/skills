@@ -84,6 +84,8 @@ Severity applies only to `confirmed`, and overall severity never exceeds the dem
 
 High versus medium: does the shown result **fully defeat** an explicit control for an action with real consequences, or only weaken it? If you cannot state the concrete damage, the severity is lower than it feels.
 
+**Chains.** Rate each finding on its own demonstrated impact, even when it looks like the first step to something worse; a minimal one can stay `informational` as a prerequisite inside a larger finding. Confirm every prerequisite separately and connect them by source trace, never by running the chain (see Chained vulnerabilities in [references/attack-classes.md](references/attack-classes.md)). In the finding's priority rationale, name the destination it could open and the unproven link. How urgent that makes it in a live environment is the owner's decision, using [reach-based severity](../security-investigation/references/reach-based-severity.md); it does not change the audit severity.
+
 ## Respect what source cannot show
 
 Proxies, CDNs, IdP settings, cloud policy, admission control, browser headers, broker ACLs, packaging, and topology are real controls. When one is decisive and not in the repository, assume neither its presence nor its absence: use `needs_validation`, name the fact, and describe how an owner can observe it without audit traffic against a deployment.
