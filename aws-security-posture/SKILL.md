@@ -136,6 +136,14 @@ exposure × exploitability × privilege × data sensitivity × blast radius
 × business criticality × detection/recovery weakness
 ```
 
+Trace the path, not only the resource: a Low control failure is Critical when it
+completes a proven path from an entry an attacker can use to production data or
+an administrator role. Use
+[reach-based severity](../security-investigation/references/reach-based-severity.md)
+for the rating and
+[AWS reach analysis](../aws-security-incident-response/references/reach-analysis.md)
+to prove each hop.
+
 Raise priority for public exposure, privileged identities, production data,
 cross-account paths, security-tool tampering, missing logs, or easy
 exploitation. Lower priority only with documented evidence and compensating
@@ -213,6 +221,8 @@ Lead with:
 
 ## Interaction with other skills
 
+- [`security-investigation`](../security-investigation) — reach-based severity
+  method for contextual priority.
 - [`aws-security-architecture`](../aws-security-architecture) — defines the
   target preventive architecture.
 - [`aws-security-incident-response`](../aws-security-incident-response) —
@@ -231,7 +241,7 @@ Lead with:
 - [ ] Current control definition and resource state were inspected.
 - [ ] AWS Config coverage and evaluation timing were considered.
 - [ ] Service coverage (accounts, Regions, plans, scan types) was verified before trusting a clean result.
-- [ ] Contextual risk is distinct from vendor severity.
+- [ ] Contextual risk is distinct from vendor severity and shows the attack path behind it.
 - [ ] Disposition has evidence, owner, and approval/expiry where required.
 - [ ] No status update is being used to hide an unresolved issue.
 - [ ] Remediation has preview, rollback, direct postcheck, and CSPM revalidation.

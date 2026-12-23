@@ -196,6 +196,7 @@ replacing them.
 | [`observability`](./observability) | Golden signals, SLIs/SLOs, burn-rate alerts, cardinality control, structured logs, OpenTelemetry traces, dashboards that work at 3am. |
 | [`incident-response`](./incident-response) | Live incident command: declare → triage → stabilize → communicate → resolve → blameless postmortem. Pair with `aws-security-incident-response` for AWS compromise. |
 | [`incident-triage`](./incident-triage) | First-response from a pasted PagerDuty/Alertmanager/monitoring alert — normalize, scope, gather Grafana/kubectl/AWS evidence. Not full IC command (use `incident-response`). |
+| [`security-investigation`](./security-investigation) | Investigate suspicious activity on any platform: passive IP/domain enrichment (whois, ASN, reputation) with a bundled script, log correlation, forensic preservation, and severity by where the attacker could get, not by the finding's label. |
 | [`runbook-authoring`](./runbook-authoring) | Write runbooks that on-call can follow at 3am. Scoped per alert, copy-paste commands, verify-after-action, escalation on top. |
 | [`architecture-decision-records`](./architecture-decision-records) | Capture significant decisions as short, immutable ADRs (MADR format). Supersede instead of edit. Linked from the rules file. |
 

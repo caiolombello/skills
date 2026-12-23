@@ -508,6 +508,9 @@ Well-Architected Framework, FinOps Foundation principles), not adapted from any
 of the upstream projects above. They are noted here only for completeness:
 
 - `incident-response`
+- `security-investigation` (NIST SP 800-61r3 and SP 800-86, RFC 3227, FIRST CVSS v4.0
+  User Guide and EPSS, CISA SSVC Guide, CTID on David Bianco's Pyramid of Pain, John
+  Lambert on attack graphs; its severity tiers and matrix are this repository's synthesis)
 - `observability`
 - `deploy-safety`
 - `architecture-decision-records` (format follows MADR — [adr.github.io/madr](https://adr.github.io/madr/))

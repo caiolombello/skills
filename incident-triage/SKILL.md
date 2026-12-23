@@ -1,6 +1,6 @@
 ---
 name: incident-triage
-description: Use for first-response triage of PagerDuty, Alertmanager, or operational monitoring alerts with Grafana, kubectl, and AWS CLI. Not incident command or suspected AWS compromise.
+description: Use for first-response triage of PagerDuty, Alertmanager, or operational monitoring alerts with Grafana, kubectl, and AWS CLI. Not incident command; hand suspicious or malicious activity to security-investigation.
 ---
 # Incident Triage
 
@@ -13,9 +13,25 @@ Use this skill for first-response operational triage. Treat PagerDuty and Alertm
 - The user wants an initial incident investigation
 - The user wants a ready-to-send status update for Slack, PagerDuty, or incident chat
 
-Do not use this as the primary workflow for GuardDuty findings, exposed AWS
-credentials, or suspected malicious activity. Use
-[`aws-security-incident-response`](../aws-security-incident-response).
+Do not use this as the primary workflow for suspected malicious activity. Use
+[`security-investigation`](../security-investigation), and
+[`aws-security-incident-response`](../aws-security-incident-response) for GuardDuty
+findings or exposed AWS credentials.
+
+### Security tripwires
+
+An operational alert can be the first sign of an attack. Hand over, and stop
+restarting or scaling away the evidence, when you see:
+
+- CPU saturation or unexpected cost with no matching traffic or deploy.
+- A spike of 401, 403, or 404, or logins that fail and then succeed.
+- Unknown processes, images, pods, cron jobs, users, or keys.
+- Outbound connections to unfamiliar addresses or unusual egress volume.
+- Logging, monitoring, or backups that stopped without a change record.
+
+Rule out the ordinary cause (deploy, load test, known scanner) with a record. If
+you cannot, say `possible security event` in the summary and hand over the alert,
+UTC window, affected assets, and source addresses.
 
 ## Immediate Rules
 
@@ -41,6 +57,7 @@ Determine:
 - Is this availability, latency, error-rate, saturation, deployment, or infra?
 - What service and environment are affected?
 - Is this customer-facing or internal-only?
+- Does any security tripwire apply?
 - Is the alert grouped? If yes, identify whether the group is one root cause or many symptoms.
 
 ### 3. Choose Tools

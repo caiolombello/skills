@@ -79,11 +79,20 @@ Collect the original, unmodified alert/finding and determine:
 - Confidence level and evidence supporting malicious, benign, or unknown
   classification.
 - Whether the actor is still active.
+- What each source address is and what it achieved. Enrich it with
+  [`security-investigation`](../security-investigation) (passive lookups, whois,
+  reputation, origin at event time); reputation never closes a finding.
 - Which identities, sessions, resources, data, Regions, and accounts may share
   the blast radius.
 
 Do not close a high-impact signal based only on the resource owner's memory.
 Corroborate with audit and resource evidence.
+
+Treat the finding's severity as a starting point. Before accepting Low or Medium,
+read [references/reach-analysis.md](references/reach-analysis.md) and trace where
+the principal or resource could lead. A Low with a complete path to an
+administrator role, production data, or another account is Critical. Record both
+the demonstrated impact and the credible reach.
 
 Read the finding from the service API, not only a forwarded copy: updates can
 reach EventBridge hours late. GuardDuty attack sequence findings (Extended
@@ -178,7 +187,9 @@ Containment does not end analysis. Repeat timeline and IoC searches across:
   security-tool tampering.
 - Data accessed, modified, encrypted, deleted, or exfiltrated.
 
-Update severity and legal/regulatory stakeholders as impact becomes clearer.
+Follow each edge from the reach analysis and check whether it was already taken.
+Update severity and legal/regulatory stakeholders as impact or reach becomes
+clearer.
 
 ### 7. Eradicate
 
@@ -234,9 +245,11 @@ Lead every update with:
 1. `Current state` — confirmed activity, containment, and customer/data impact.
 2. `Pending/blockers` — missing access, evidence, authority, or owners.
 3. `Evidence` — timestamped observations only.
-4. `Hypotheses` — confidence and what would falsify each one.
-5. `Next safe actions` — observation, proposed containment, approval needed.
-6. `Timeline entries` — exact UTC action and result.
+4. `Attack path and priority` — provider severity, demonstrated impact, credible
+   reach, and each hop labelled observed, derived, or assumed.
+5. `Hypotheses` — confidence and what would falsify each one.
+6. `Next safe actions` — observation, proposed containment, approval needed.
+7. `Timeline entries` — exact UTC action and result.
 
 ## Stop conditions
 
@@ -255,6 +268,8 @@ Stop and escalate when:
 - [ ] IC, security lead, clean identity, scope, and authority are explicit.
 - [ ] Original finding and volatile evidence are preserved.
 - [ ] Detection coverage and archived/suppressed findings were checked before trusting an absence of signal.
+- [ ] Source addresses were identified, enriched, and judged by what they achieved.
+- [ ] Severity reflects demonstrated impact and credible reach, not only the provider label.
 - [ ] Facts, hypotheses, IoCs, actions, and decisions remain distinct.
 - [ ] Containment is staged, reversible, approved, and verified.
 - [ ] All Regions, accounts, trust paths, and persistence were considered.
