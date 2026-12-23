@@ -1,0 +1,28 @@
+name: Propose a skill
+description: Suggest a new skill, or report a gap no skill covers.
+body:
+  - type: textarea
+    id: positive
+    attributes:
+      label: Requests that should trigger it
+      description: Three to five real requests, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: negative
+    attributes:
+      label: Requests that should not
+      description: Two or three near misses that show where the boundary is.
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: What agents get wrong without it
+    validations:
+      required: true
+  - type: textarea
+    id: draft
+    attributes:
+      label: Draft description and sources
+      description: Optional. Link any library, standard, or guide it draws from.

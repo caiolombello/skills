@@ -1,0 +1,23 @@
+name: Propose a cut or merge
+description: Two skills overlap, one covers too much, or one is no longer useful.
+body:
+  - type: input
+    id: skills
+    attributes:
+      label: Skills involved
+    validations:
+      required: true
+  - type: dropdown
+    id: action
+    attributes:
+      label: Proposal
+      options: [Merge, Narrow, Split, Remove]
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why, and what the result should cover
+      description: Show a request where the current split causes a wrong or missing choice.
+    validations:
+      required: true

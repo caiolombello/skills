@@ -158,6 +158,17 @@ Overlap is inevitable as the library grows. If two skills drift too close:
 4. Update the cross-links in `Interaction with other skills` sections of all affected skills.
 5. Update install manifests if the keep/on-demand set changes.
 
+## Generated files
+
+Add a new skill to one group in `setup/catalog-groups.json`, then regenerate:
+
+```bash
+python3 setup/build_catalog.py --apply   # CATALOG.md
+python3 setup/build_readme.py --apply    # README index, skill count, shelf artwork
+```
+
+CI fails when these files are stale. Do not edit them by hand.
+
 ## Commits and PRs
 
 - **Conventional Commits** in English: `feat(<skill>): <imperative summary>` / `fix(<skill>): ...` / `docs(<skill>): ...` / `refactor(<skill>): ...`.
@@ -180,7 +191,7 @@ If your PR adds a skill that replaces or overlaps an existing one, update both S
 
 ## Code of conduct
 
-Treat everyone well. Disagree about skills, not people. Sarcasm in SKILL.md content is fine (the writing style here is pointed); sarcasm at contributors is not.
+This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). Disagree about skills, not people.
 
 ## Provider setup changes
 
