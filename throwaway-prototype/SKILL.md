@@ -82,7 +82,7 @@ Keys:
 
 ### When it has answered the question
 
-Capture the answer: which state transitions are right, which are wrong, which invariant was unexpectedly violated. Write it in the commit message, PR body, or issue (see [`no-docs-unless-asked`](../no-docs-unless-asked)); create an ADR (`docs/adr/NNNN-*.md`) or a `NOTES.md` only if the user asked for one. Then delete the prototype.
+Capture the answer: which state transitions are right, which are wrong, which invariant was unexpectedly violated. Write it in the commit message, PR body, or issue; create an ADR (`docs/adr/NNNN-*.md`) or a `NOTES.md` only if the user asked for one. Then delete the prototype.
 
 ## UI branch — several variants on one route
 
@@ -153,8 +153,7 @@ The user picks a variant (or a combination). Capture the decision — screenshot
 - [`frontend-development`](../frontend-development) — implements the selected direction as production code. Rewrite from the learned decision; do not promote prototype code directly.
 - [`spec-first-planning`](../spec-first-planning) — a prototype is what you build when you **do not yet have** the confidence to write a spec. After the prototype, you write the spec.
 - [`incremental-implementation`](../incremental-implementation) — the follow-up to a successful prototype. Plan → slices → ship.
-- [`llm-coding-discipline`](../llm-coding-discipline) — "minimum code that solves the problem" applies: a prototype that grows to 1000 lines is not a prototype any more.
-- [`no-docs-unless-asked`](../no-docs-unless-asked) — prototypes do not need READMEs. A top-of-file comment is fine.
+- [`llm-coding-discipline`](../llm-coding-discipline) — "minimum code that solves the problem" applies: a prototype that grows to 1000 lines is not a prototype any more. It needs no README either; a top-of-file comment is fine.
 - [`code-simplification`](../code-simplification) — does NOT apply to prototypes. Do not spend effort refactoring throwaway code.
 
 ## Verification checklist

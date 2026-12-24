@@ -43,11 +43,8 @@ rtk-token-optimized-cli
 runbook-authoring
 setup-pre-commit
 skill-creator
-skill-creator-opencode
-ultrathink
 using-git-worktrees
 zoom-out
-no-docs-unless-asked
 kubectl-workflows
 helm-workflows
 atlassian-acli

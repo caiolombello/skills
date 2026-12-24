@@ -11,7 +11,7 @@ import yaml
 from pathlib import Path
 from unittest import mock
 
-SCRIPT = Path(__file__).parents[2] / "skill-creator-opencode/scripts/run_eval_opencode.py"
+SCRIPT = Path(__file__).parents[2] / "setup/opencode-eval/run_eval_opencode.py"
 spec = importlib.util.spec_from_file_location("run_eval_opencode", SCRIPT)
 evaluator = importlib.util.module_from_spec(spec)
 assert spec and spec.loader

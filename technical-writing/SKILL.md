@@ -22,7 +22,7 @@ Use the Diataxis distinction to shape the requested material:
 
 A README may orient readers and link to several modes. Use a dominant purpose per section; split only when mixed goals obscure the task. Do not enforce a separate document for every mode or turn a short PR body into a manual.
 
-Writing is not permission to create unrelated docs. Follow [no-docs-unless-asked](../no-docs-unless-asked/SKILL.md). For a requested design sketch, a concise usage example in the plan can expose the intended API without adding a README. Preserve specialized output contracts: [pr-workflow](../pr-workflow/SKILL.md), [runbook-authoring](../runbook-authoring/SKILL.md), and required templates own their structure.
+Writing is not permission to create unrelated docs. Create a new file only when the user or a repository rule asks for one. For a requested design sketch, a concise usage example in the plan can expose the intended API without adding a README. Preserve specialized output contracts: [pr-workflow](../pr-workflow/SKILL.md), [runbook-authoring](../runbook-authoring/SKILL.md), and required templates own their structure.
 
 ## Ground the content
 

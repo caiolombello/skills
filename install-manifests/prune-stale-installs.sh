@@ -105,7 +105,10 @@ is_repo_skill_target() {
   # skill root is REPO_ROOT/<skill-name>
   local rel="${resolved#"$REPO_ROOT"/}"
   local top="${rel%%/*}"
-  [[ -n "$top" && -f "$REPO_ROOT/$top/SKILL.md" ]]
+  [[ -n "$top" ]] || return 1
+  [[ -f "$REPO_ROOT/$top/SKILL.md" ]] && return 0
+  # A dangling link to a skill folder that this repo no longer has.
+  [[ "$rel" == "$top" && ! -e "$resolved" ]]
 }
 
 prune_dir() {
@@ -151,9 +154,8 @@ prune_dir() {
       continue
     fi
     echo "PRUNE $name -> $resolved"
-    if [[ $APPLY -eq 1 ]]; then
-      rm -f "$entry"
-    fi
+    # Removed at the end: links in one client folder may go through another one.
+    STALE+=("$entry")
     removed=$((removed + 1))
   done
   echo "summary kept=$kept pruned=$removed external=$external realdir=$realdir apply=$APPLY"
@@ -165,6 +167,13 @@ echo "manifests=${KEEP_FILES[*]}"
 echo "keep=${KEEP_SET[*]}"
 echo "mode=$([[ $APPLY -eq 1 ]] && echo APPLY || echo DRY-RUN)"
 
+STALE=()
 for t in "${TARGETS[@]}"; do
   prune_dir "$t"
 done
+if [[ $APPLY -eq 1 && ${#STALE[@]} -gt 0 ]]; then
+  for entry in "${STALE[@]}"; do
+    # An alias such as ~/.claude/skills -> ~/.agents/skills lists the same link twice.
+    [[ ! -L "$entry" ]] || rm -f "$entry"
+  done
+fi

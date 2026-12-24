@@ -1,11 +1,6 @@
----
-name: skill-creator-opencode
-description: "Use when running the skill-creator trigger evaluation (run_eval) against OpenCode instead of the claude CLI. Ships run_eval_opencode.py with the same CLI as run_eval.py. Does not cover improve_description, run_loop, or eval-viewer."
----
+# OpenCode trigger evaluation
 
-# skill-creator-opencode
-
-Companion to the vendored `skill-creator/` directory. Provides an OpenCode-backed equivalent of `skill-creator/scripts/run_eval.py` so the trigger-evaluation half of the skill-creator loop can run without `claude -p`.
+A repository tool, not an installable skill. Companion to the vendored `skill-creator/` directory. Provides an OpenCode-backed equivalent of `skill-creator/scripts/run_eval.py` so the trigger-evaluation half of the skill-creator loop can run without `claude -p`.
 
 ## Why this exists
 
@@ -26,7 +21,7 @@ None of that works for an OpenCode-based workflow. This adapter swaps:
 
 ## When to use
 
-Trigger this skill whenever the user asks to:
+Use it to:
 
 - Run a **trigger eval** (quantitative pass/fail against a set of queries) for a skill in their OpenCode setup.
 - Score whether a description triggers appropriately for should-trigger / should-not-trigger cases.
@@ -49,7 +44,7 @@ cat > ./eval.json <<'EOF'
 EOF
 
 # 2. Run against the currently-active OpenCode model
-python3 skill-creator-opencode/scripts/run_eval_opencode.py \
+python3 setup/opencode-eval/run_eval_opencode.py \
   --eval-set ./eval.json \
   --skill-path <repo>/<skill-name> \
   --model <provider/model> \

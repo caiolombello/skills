@@ -50,6 +50,29 @@ class PruneInstallTests(unittest.TestCase):
                 self.assertEqual((target / "foreign-skill").resolve(), foreign)
                 self.assertEqual((target / "real-skill/private.txt").read_text(), "preserve")
 
+    def test_chained_and_retired_links_leave_nothing_dangling(self):
+        with tempfile.TemporaryDirectory(prefix="prune chain ") as folder:
+            repo, home = Path(folder).resolve() / "source", Path(folder).resolve() / "home"
+            (repo / "install-manifests").mkdir(parents=True)
+            script = repo / "install-manifests/prune-stale-installs.sh"
+            shutil.copy2(ROOT / "install-manifests/prune-stale-installs.sh", script)
+            (repo / "install-manifests/codex-keep.txt").write_text("kept-skill\n")
+            for name in ("kept-skill", "stale-skill"):
+                (repo / name).mkdir()
+                (repo / name / "SKILL.md").write_text("fixture\n")
+            shared, claude = home / ".agents/skills", home / ".claude/skills"
+            shared.mkdir(parents=True)
+            claude.mkdir(parents=True)
+            for name in ("kept-skill", "stale-skill", "retired-skill"):
+                (shared / name).symlink_to(repo / name)
+                (claude / name).symlink_to(shared / name)
+            (claude / "foreign").symlink_to(home / "missing")
+            (home / ".kiro").mkdir()
+            (home / ".kiro/skills").symlink_to(shared)
+            result = subprocess.run(["bash", str(script), "--home", str(home), "--apply"], text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([path.name for path in shared.iterdir()], ["kept-skill"])
+            self.assertEqual(sorted(path.name for path in claude.iterdir()), ["foreign", "kept-skill"])
 
     def test_keep_set_reads_all_manifests_like_the_installer(self):
         with tempfile.TemporaryDirectory(prefix="prune keep ") as folder:
