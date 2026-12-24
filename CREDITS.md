@@ -529,6 +529,11 @@ of the upstream projects above. They are noted here only for completeness:
 - `frontend-development` (W3C WCAG, WAI-ARIA Authoring Practices, web.dev, Testing Library, Playwright, and Storybook documentation; Modern Web Guidance influence listed above)
 - `awscli-workflows`, `kubectl-workflows`, `gh-cli-workflows`, `git-hygiene`, `pr-workflow`, `no-docs-unless-asked`, `container-image-hardening`, `pass-cli-secrets`, `terraform-iac-expert`, `backstage-scaffolder-architect`, `codex-claude-resume`, `handoff`, `investigate-before-editing`, `rtk-token-optimized-cli`
 
+### Community documents
+
+`CODE_OF_CONDUCT.md` is adapted from the
+[Contributor Covenant 3.0](https://www.contributor-covenant.org/version/3/0/), licensed under CC BY-SA 4.0.
+
 ## Vendored skills and assets (distinct from the above)
 
 Some skills and generated assets in this repository are vendored from upstream

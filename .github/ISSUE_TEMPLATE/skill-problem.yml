@@ -1,0 +1,34 @@
+name: Problem with a skill
+description: A skill loads at the wrong time, gives wrong advice, or has a broken script.
+body:
+  - type: input
+    id: skill
+    attributes:
+      label: Skill
+      placeholder: kubectl-workflows
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong
+      options:
+        - It did not load when it should
+        - It loaded when it should not
+        - The advice is wrong or outdated
+        - A script or link is broken
+        - Installation or update failed
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What you asked, what happened, and what you expected
+      description: Remove secrets, client names, and private paths.
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Client, version, and model
+      placeholder: Codex 0.179, model name

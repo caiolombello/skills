@@ -34,6 +34,23 @@ Use the [generated catalog](../CATALOG.md) for exact membership. Profiles are
 additive; selecting a smaller profile does not remove skills already installed.
 They do not install CLI dependencies, grant account access, or change models.
 
+## Shrink an old bulk install
+
+If Claude/OpenCode/Gemini/Kiro still have dozens of skills from a previous "install everything", prune **only** symlinks that point into this repo and are not in a keep manifest (real dirs and external skills are preserved). By default every `install-manifests/*.txt` profile counts as keep, so only links to skills that left the manifests are removed. Add `--codex-keep-only` to shrink to the always-on set (`codex-keep.txt` + optional `codex-keep.local.txt`):
+
+```bash
+# dry-run: remove links to skills no longer in any manifest
+./install-manifests/prune-stale-installs.sh
+
+# dry-run: shrink to the always-on keep-set
+./install-manifests/prune-stale-installs.sh --codex-keep-only
+
+# apply (add --apply to either form after reviewing the dry-run)
+./install-manifests/prune-stale-installs.sh --codex-keep-only --apply
+```
+
+After a `--codex-keep-only` prune, `search-skill-catalog` still finds the unlinked skills. Re-link the ones a machine uses every week.
+
 ## Read-only diagnostics and generated catalog
 
 The installer remains standard-library only. Metadata/catalog checks use
@@ -252,6 +269,7 @@ skills directly; a separate Gemini extension is not required for this workflow.
 python3 -m unittest discover -s setup/tests -v
 python3 -B setup/doctor.py
 python3 -B setup/build_catalog.py
+python3 -B setup/build_readme.py
 python3 setup/build_frontend.py
 claude plugin validate ./plugins/caio-frontend --strict
 claude plugin validate . --strict

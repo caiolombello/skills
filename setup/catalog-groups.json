@@ -1,0 +1,32 @@
+{
+  "groups": {
+    "Plan and decide": ["brainstorming", "product-management", "delivery-coordination", "spec-first-planning", "executing-plans", "aidlc-workflow", "architecture-decision-records", "doubt-driven-review", "throwaway-prototype"],
+    "Write code": ["llm-coding-discipline", "investigate-before-editing", "docs-verified-coding", "incremental-implementation", "test-driven-development", "diagnose", "performance-optimization", "code-simplification", "api-and-interface-design", "mcp-development", "zoom-out"],
+    "Frontend": ["frontend-design", "frontend-development", "ai-interface-design", "web-discoverability"],
+    "Review and verify": ["code-review", "receiving-code-review", "verification-before-completion", "project-verification", "formal-verification"],
+    "Git and pull requests": ["git-hygiene", "using-git-worktrees", "setup-pre-commit", "gh-cli-workflows", "glab-cli-workflows", "pr-workflow", "pr-followup", "finishing-a-development-branch"],
+    "Security": ["security-investigation", "aws-security-incident-response", "security-audit", "security-hardening", "aws-security-architecture", "aws-security-posture", "pass-cli-secrets"],
+    "Cloud and infrastructure": ["awscli-workflows", "terraform-iac-expert", "kubectl-workflows", "helm-workflows", "karpenter-workflows", "container-image-hardening", "cost-optimization-aws", "monorepo-strategy", "backstage-scaffolder-architect"],
+    "Ship and operate": ["github-actions-workflows", "gitlab-ci-workflows", "deploy-safety", "database-migrations", "observability", "incident-triage", "incident-response", "runbook-authoring", "disaster-recovery"],
+    "Write and communicate": ["natural-writing", "technical-writing", "blog-posting", "content-production", "architecture-diagrams", "atlassian-acli", "no-docs-unless-asked"],
+    "Run agents": ["search-skill-catalog", "project-rules-file", "context-engineering", "dispatching-parallel-agents", "handoff", "codex-claude-resume", "t3-workflows", "computer-use", "ax", "rtk-token-optimized-cli", "ultrathink", "skill-creator", "skill-creator-opencode"]
+  },
+  "requires": {
+    "atlassian-acli": "acli",
+    "awscli-workflows": "aws",
+    "ax": "ax",
+    "codex-claude-resume": "Claude Code history",
+    "gh-cli-workflows": "gh",
+    "github-actions-workflows": "GitHub Actions",
+    "gitlab-ci-workflows": "GitLab CI",
+    "glab-cli-workflows": "glab",
+    "helm-workflows": "helm",
+    "karpenter-workflows": "kubectl",
+    "kubectl-workflows": "kubectl",
+    "pass-cli-secrets": "pass-cli or bw",
+    "rtk-token-optimized-cli": "rtk",
+    "skill-creator-opencode": "opencode",
+    "t3-workflows": "T3 Code",
+    "terraform-iac-expert": "terraform or tofu"
+  }
+}
