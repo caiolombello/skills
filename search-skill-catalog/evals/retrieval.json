@@ -127,6 +127,14 @@
     "purpose": "Portuguese prompts for hook mode. The threshold and its length scaling were chosen with these cases. 'installed' fixes the skills treated as already installed, so profile changes do not alter the test.",
     "suggest": [
       {
+        "prompt": "um pod está em CrashLoopBackOff no kubernetes",
+        "expected": "kubectl-workflows"
+      },
+      {
+        "prompt": "por que meu deployment no kubernetes nao sobe",
+        "expected": "kubectl-workflows"
+      },
+      {
         "prompt": "cria uma issue no jira pra isso",
         "expected": "atlassian-acli"
       },
@@ -248,7 +256,6 @@
       "gostei do resultado, mas quero que voce mude algumas coisas: a primeira parte ficou longa demais, tira a repeticao do segundo paragrafo, deixa os nomes como estavam antes, nao mexe na ordem dos itens e me mostra o antes e depois. se tiver duvida pergunta, mas prefiro que voce decida sozinho o que for pequeno. depois que terminar me avisa e a gente ve o resto amanha com calma, porque hoje ja esta tarde"
     ],
     "installed": [
-      "search-skill-catalog",
       "llm-coding-discipline",
       "investigate-before-editing",
       "verification-before-completion",
@@ -264,6 +271,8 @@
       "frontend-development",
       "awscli-workflows",
       "terraform-iac-expert",
+      "executing-plans",
+      "dispatching-parallel-agents",
       "deploy-safety",
       "pass-cli-secrets",
       "security-audit",

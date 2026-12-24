@@ -56,7 +56,7 @@ To undo, remove that one entry.
 ## Languages
 
 Skills are written in English. [`assets/aliases.json`](../assets/aliases.json) maps common words from other
-languages to English search terms. It ships with Portuguese. To add a language,
+languages to English search terms. It ships with Portuguese and a few English synonyms. To add a language,
 add a key with lowercase, accent-free words.
 
 ## Privacy
