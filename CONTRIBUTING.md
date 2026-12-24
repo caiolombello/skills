@@ -108,7 +108,7 @@ python3 skill-creator/scripts/quick_validate.py ./"$SKILL"
 
 Include positive cases, near misses, clean counterexamples, and meaningful edge cases. Evaluate important description/workflow changes with realistic tasks and inspect failures, not just average scores. Small wording edits do not require a new evaluation platform. Label a description-only routing check as such; it does not certify native discovery or runtime behavior in another client. The legacy OpenCode adapter must be checked against the installed version and isolated before use; do not select a fallback provider/model without authorization.
 
-See [`skill-creator-opencode/SMOKE-AUDIT-2026-05-10.md`](./skill-creator-opencode/SMOKE-AUDIT-2026-05-10.md) for methodology (a historical snapshot; its skill list is not current). Catalog budget / install tiers: [`install-manifests/`](./install-manifests/) and README.
+See [`setup/opencode-eval`](./setup/opencode-eval/README.md) for the OpenCode adapter and its [2026-05-10 audit](./setup/opencode-eval/SMOKE-AUDIT-2026-05-10.md) for methodology (a historical snapshot; its skill list is not current). Catalog budget / install tiers: [`install-manifests/`](./install-manifests/) and README.
 
 ### Writing the body
 

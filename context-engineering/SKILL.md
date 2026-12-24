@@ -51,7 +51,7 @@ Load the **relevant section** when starting a feature. Not the entire spec.
 |-----------|----------|
 | "Here's the auth section of our spec: [auth excerpt]" | "Here's our entire 5,000-word spec: [full dump]" — when only auth is relevant |
 
-For large repos, use an existing concise architecture map when relevant. Do not create new documentation just to satisfy a context recipe; follow the requested scope and `no-docs-unless-asked`.
+For large repos, use an existing concise architecture map when relevant. Do not create new documentation just to satisfy a context recipe; follow the requested scope.
 
 ### Level 3: Relevant source files
 

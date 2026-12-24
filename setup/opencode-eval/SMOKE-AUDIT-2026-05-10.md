@@ -2,7 +2,7 @@
 
 > Date: 2026-05-10
 > Scope: all 45 skills in this repo
-> Tooling: `skill-creator-opencode` (fixed this round) + `batch_smoke.py`
+> Tooling: `run_eval_opencode.py` (fixed this round) + `batch_smoke.py`
 
 ## Executive summary
 
@@ -13,16 +13,16 @@
 
 ## Adapter implementation note
 
-The cleanup procedure described in the original report is superseded. The evaluator now confines each probe to a unique temporary OpenCode project/config directory. It does not rename installed skills, automatically recover `.shadow` paths, or delete ambiguous leftovers. See `skill-creator-opencode/SKILL.md` for current behavior.
+The cleanup procedure described in the original report is superseded. The evaluator now confines each probe to a unique temporary OpenCode project/config directory. It does not rename installed skills, automatically recover `.shadow` paths, or delete ambiguous leftovers. See `setup/opencode-eval/README.md` for current behavior.
 
 ## Batch tool
 
-File: `skill-creator-opencode/scripts/batch_smoke.py`
+File: `setup/opencode-eval/batch_smoke.py`
 
 Runs `run_eval_opencode.py` over a glob of eval sets and reports a per-skill summary. Usage:
 
 ```bash
-python3 skill-creator-opencode/scripts/batch_smoke.py \
+python3 setup/opencode-eval/batch_smoke.py \
   --eval-sets "/tmp/smoke-batches/*.json" \
   --skills-root ~/Documents/Personal/skills \
   --model anthropic/claude-haiku-4-5 \
@@ -40,7 +40,7 @@ Each eval set JSON has filename `<skill-name>.json` and shape:
 ]
 ```
 
-The tool is not committed to a permanent location per skill — it lives in `skill-creator-opencode/scripts/` alongside the single-skill evaluator.
+The tool is not committed to a permanent location per skill — it lives in `setup/opencode-eval/` alongside the single-skill evaluator.
 
 ## Smoke test results
 
@@ -137,5 +137,5 @@ Different tools, different footguns: `awscli-workflows`, `kubectl-workflows`, `h
 ## Known limitations / future work
 
 - The smoke eval set (4 queries/skill) is small; a 10-20 query suite would make variance-based false negatives disappear into the noise floor. Not done here because it 3x-5x the runtime budget for limited marginal signal.
-- `skill-creator-opencode` still lacks the `run_loop.py` + `improve_description.py` halves of the upstream skill-creator flow. The fixed adapter is a prerequisite; porting the full loop remains a future task.
+- The adapter still lacks the `run_loop.py` + `improve_description.py` halves of the upstream skill-creator flow. The fixed adapter is a prerequisite; porting the full loop remains a future task.
 - Multi-shot aggregation (`--runs-per-query 3` + threshold 0.5) is supported by the adapter but was not used in this pass. A future audit can use `runs-per-query 3` + `trigger-threshold 0.5` to get deterministic pass/fail at ~3x runtime cost.

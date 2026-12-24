@@ -167,7 +167,7 @@ Keep this small and concrete. Expand only with rules the project actually enforc
 
 - `context-engineering` — this skill is Level 1 of the context hierarchy. `context-engineering` covers the full stack (specs, source files, error output, history).
 - `investigate-before-editing` — run it to **read** the code before writing the rules file.
-- `no-docs-unless-asked` — exception: the rules file **is** a documentation file the user is asking for, so the rule to avoid creating docs does not apply here.
+- `llm-coding-discipline` — its rule against unrequested documentation files does not apply here: the rules file is what the user asked for.
 - `git-hygiene` — the commit that introduces the rules file should follow Conventional Commits (`docs(agents): ...`).
 
 ## Verification checklist

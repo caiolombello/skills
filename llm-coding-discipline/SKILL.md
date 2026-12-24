@@ -85,6 +85,11 @@ Cleanup discipline:
 - Do **not** remove pre-existing dead code unless explicitly asked.
 - Do **not** reformat files you only edited one line in.
 
+Documentation files:
+- Do **not** create a README, CHANGELOG, `AGENTS.md`, ADR, runbook, or summary file that the user did not ask for, unless the repository requires one for this kind of change.
+- Do update an existing document that your change makes wrong.
+- Put the summary in your reply, commit, or PR body. If a missing document matters to the task, mention it once and let the user decide.
+
 The test: can every changed line be traced back to a requirement? If not, it is scope creep.
 
 ## 6. Verify, don't assume. "Seems right" is not done
@@ -133,7 +138,7 @@ This skill is the **baseline posture**. Other skills layer on top:
 - `verification-before-completion` — the evidence rules behind "verify, don't assume".
 - `test-driven-development` — the verification discipline, made concrete.
 - `code-review` — adversarial pass after you think you are done.
-- `no-docs-unless-asked` — corollary to "surgical changes" for documentation files.
+- `technical-writing` — when the user did ask for documentation.
 
 ## Verification checklist
 
