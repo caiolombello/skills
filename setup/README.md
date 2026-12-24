@@ -7,19 +7,37 @@ it does not install providers, run hooks, configure models, change permissions,
 or grant connector access. Python 3.9+ and Git are the only prerequisites for
 the local copy workflow.
 
-## Clone and install selectively
+## The installer
 
-```sh
-git clone https://github.com/caiolombello/skills.git
-cd skills
-python3 setup/install.py --provider codex --manifest install-manifests/frontend.txt
-python3 setup/install.py --provider codex --manifest install-manifests/frontend.txt --apply
-```
+`python3 setup/install.py` works offline, previews by default, and never overwrites
+content it did not install. Agents should follow [INSTALL.md](../INSTALL.md).
 
-The first run is a dry-run. Repeat `--provider` for multiple local tools or
-`--skill` for individual skills. Use `install-manifests/codex-keep.txt` for the
-existing keep-set. Private manifests remain opt-in; no skill collection is
-installed by default. Missing manifest entries fail before copying any skill.
+| Command | What it does |
+| --- | --- |
+| *(no options, in a terminal)* | Guided setup: suggests, previews, asks, then writes |
+| `--recommend [--project DIR] [--for "TASK"]` | Suggests skills with reasons, from fixed rules in [`signals.json`](signals.json) |
+| `--list [--area NAME]` | Lists skills by area |
+| `--status` | Shows what is current, outdated, edited, linked, or from elsewhere |
+| `--provider auto --skill NAME` | Previews an install. Repeat `--skill`, or use `--area NAME` or `--manifest PATH` |
+| `--update` | Previews updates of every copy it installed |
+| `--uninstall --provider auto --skill NAME` | Previews removal of its copies and links |
+| `--rollback ID` | Previews undoing a transaction, removals included |
+
+Add `--apply` to write and `--json` for one JSON document on stdout, with messages on
+stderr. Exit codes are 0 for done, 1 for refused, and 2 for wrong usage. A refused
+plan or a conflict writes nothing; `--skip-conflicts` does the rest and
+leaves the conflicting skills as they are.
+
+`--provider auto` finds your clients and picks the fewest folders that reach them. Codex,
+OpenCode, Gemini, and Cursor all read `~/.agents/skills`, so they share one copy. Repeat
+`--provider NAME` to choose folders yourself.
+
+`--link` creates links to this checkout instead of copies, so `git pull` updates them
+at once and the checkout must stay in place. Links hold no content, so they have no
+rollback; remove them with `--uninstall`.
+
+Skills are not installed in bulk by default. A missing name fails before anything is
+written. `codex-keep.txt` is the core set for any client, despite its name.
 
 Focused public profiles complement the existing keep-set:
 
@@ -127,8 +145,8 @@ in a new/reloaded session. No catalog-budget or cross-version guarantee is made.
 
 ```sh
 git pull --ff-only
-python3 setup/install.py --provider codex --manifest install-manifests/frontend.txt
-python3 setup/install.py --provider codex --manifest install-manifests/frontend.txt --apply
+python3 setup/install.py --update
+python3 setup/install.py --update --apply
 ```
 
 Updates compare complete source trees with managed installed snapshots.
@@ -174,7 +192,7 @@ leave `.caio-rollback-*` siblings for manual inspection; installed content and
 ownership are already complete. Filesystems must support ordinary same-directory
 rename. Power loss durability/fsync and adversarial concurrent path replacement
 are not certified by the process-interruption tests.
-Do not use rollback as a generic uninstall of skills installed by other tools.
+Use `--uninstall` to remove skills. Neither command touches skills installed by other tools.
 
 ## Native link / command workflows
 
@@ -230,6 +248,11 @@ For repository distribution, after these setup artifacts are published:
 claude plugin marketplace add caiolombello/skills
 claude plugin install caio-frontend@caio-skills
 ```
+
+The Claude marketplace also has one plugin per area, such as `caio-security` or
+`caio-review`. `build_readme.py` generates those entries from
+[`catalog-groups.json`](catalog-groups.json). They read the root folders, so Claude Code
+caches a copy of the repository for each plugin, about 7 MB, but loads only the listed skills.
 
 Invoke `/caio-frontend:frontend-design` in Claude. Update with the provider's
 marketplace/update mechanism rather than the copy installer's rollback.

@@ -40,8 +40,17 @@ class BundleTests(unittest.TestCase):
         for directory in (".agents/plugins", ".claude-plugin", ".cursor-plugin"):
             manifest = self.load(ROOT / directory / "marketplace.json")
             self.assertEqual(manifest["name"], "caio-skills")
-            self.assertEqual(len(manifest["plugins"]), 1)
-            entry = manifest["plugins"][0]
+            entry, *areas = manifest["plugins"]
+            # Only the Claude marketplace can expose root folders, one plugin per area.
+            self.assertEqual(bool(areas), directory == ".claude-plugin")
+            listed = [skill for area in areas for skill in area["skills"]]
+            self.assertEqual(len(listed), len(set(listed)))
+            for area in areas:
+                self.assertEqual((area["source"], area["strict"]), ("./", False))
+                self.assertFalse(set(area) & {"hooks", "mcpServers", "agents", "commands"})
+            for skill in listed:
+                self.assertRegex(skill, r"^\./[a-z0-9-]+$")
+                self.assertTrue((ROOT / skill / "SKILL.md").is_file(), skill)
             self.assertEqual(entry["name"], PACKAGE.name)
             source = entry["source"]
             rel = source["path"] if isinstance(source, dict) else source

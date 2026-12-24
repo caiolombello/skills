@@ -1,10 +1,163 @@
 {
   "name": "caio-skills",
-  "owner": { "name": "caiolombello" },
-  "metadata": { "description": "Selective frontend workflows from the Caio skills library" },
-  "plugins": [{
-    "name": "caio-frontend",
-    "source": "./plugins/caio-frontend",
-    "description": "Frontend design, implementation and AI interface workflows"
-  }]
+  "owner": {
+    "name": "caiolombello"
+  },
+  "metadata": {
+    "description": "Selective frontend workflows from the Caio skills library"
+  },
+  "plugins": [
+    {
+      "name": "caio-frontend",
+      "source": "./plugins/caio-frontend",
+      "description": "Frontend design, implementation and AI interface workflows"
+    },
+    {
+      "name": "caio-plan",
+      "source": "./",
+      "strict": false,
+      "description": "Plan and decide: brainstorming, product-management, delivery-coordination, spec-first-planning, executing-plans, aidlc-workflow, architecture-decision-records, doubt-driven-review, throwaway-prototype",
+      "skills": [
+        "./brainstorming",
+        "./product-management",
+        "./delivery-coordination",
+        "./spec-first-planning",
+        "./executing-plans",
+        "./aidlc-workflow",
+        "./architecture-decision-records",
+        "./doubt-driven-review",
+        "./throwaway-prototype"
+      ]
+    },
+    {
+      "name": "caio-code",
+      "source": "./",
+      "strict": false,
+      "description": "Write code: llm-coding-discipline, investigate-before-editing, docs-verified-coding, incremental-implementation, test-driven-development, diagnose, performance-optimization, code-simplification, api-and-interface-design, mcp-development, zoom-out",
+      "skills": [
+        "./llm-coding-discipline",
+        "./investigate-before-editing",
+        "./docs-verified-coding",
+        "./incremental-implementation",
+        "./test-driven-development",
+        "./diagnose",
+        "./performance-optimization",
+        "./code-simplification",
+        "./api-and-interface-design",
+        "./mcp-development",
+        "./zoom-out"
+      ]
+    },
+    {
+      "name": "caio-review",
+      "source": "./",
+      "strict": false,
+      "description": "Review and verify: code-review, receiving-code-review, verification-before-completion, project-verification, formal-verification",
+      "skills": [
+        "./code-review",
+        "./receiving-code-review",
+        "./verification-before-completion",
+        "./project-verification",
+        "./formal-verification"
+      ]
+    },
+    {
+      "name": "caio-git",
+      "source": "./",
+      "strict": false,
+      "description": "Git and pull requests: git-hygiene, using-git-worktrees, setup-pre-commit, gh-cli-workflows, glab-cli-workflows, pr-workflow, pr-followup, finishing-a-development-branch",
+      "skills": [
+        "./git-hygiene",
+        "./using-git-worktrees",
+        "./setup-pre-commit",
+        "./gh-cli-workflows",
+        "./glab-cli-workflows",
+        "./pr-workflow",
+        "./pr-followup",
+        "./finishing-a-development-branch"
+      ]
+    },
+    {
+      "name": "caio-security",
+      "source": "./",
+      "strict": false,
+      "description": "Security: security-investigation, aws-security-incident-response, security-audit, security-hardening, aws-security-architecture, aws-security-posture, pass-cli-secrets",
+      "skills": [
+        "./security-investigation",
+        "./aws-security-incident-response",
+        "./security-audit",
+        "./security-hardening",
+        "./aws-security-architecture",
+        "./aws-security-posture",
+        "./pass-cli-secrets"
+      ]
+    },
+    {
+      "name": "caio-cloud",
+      "source": "./",
+      "strict": false,
+      "description": "Cloud and infrastructure: awscli-workflows, terraform-iac-expert, kubectl-workflows, helm-workflows, karpenter-workflows, container-image-hardening, cost-optimization-aws, monorepo-strategy, backstage-scaffolder-architect",
+      "skills": [
+        "./awscli-workflows",
+        "./terraform-iac-expert",
+        "./kubectl-workflows",
+        "./helm-workflows",
+        "./karpenter-workflows",
+        "./container-image-hardening",
+        "./cost-optimization-aws",
+        "./monorepo-strategy",
+        "./backstage-scaffolder-architect"
+      ]
+    },
+    {
+      "name": "caio-operations",
+      "source": "./",
+      "strict": false,
+      "description": "Ship and operate: github-actions-workflows, gitlab-ci-workflows, deploy-safety, database-migrations, observability, incident-triage, incident-response, runbook-authoring, disaster-recovery",
+      "skills": [
+        "./github-actions-workflows",
+        "./gitlab-ci-workflows",
+        "./deploy-safety",
+        "./database-migrations",
+        "./observability",
+        "./incident-triage",
+        "./incident-response",
+        "./runbook-authoring",
+        "./disaster-recovery"
+      ]
+    },
+    {
+      "name": "caio-writing",
+      "source": "./",
+      "strict": false,
+      "description": "Write and communicate: natural-writing, technical-writing, blog-posting, content-production, architecture-diagrams, atlassian-acli",
+      "skills": [
+        "./natural-writing",
+        "./technical-writing",
+        "./blog-posting",
+        "./content-production",
+        "./architecture-diagrams",
+        "./atlassian-acli"
+      ]
+    },
+    {
+      "name": "caio-agents",
+      "source": "./",
+      "strict": false,
+      "description": "Run agents: search-skill-catalog, project-rules-file, context-engineering, dispatching-parallel-agents, handoff, codex-claude-resume, t3-workflows, computer-use, ax, rtk-token-optimized-cli, skill-creator",
+      "skills": [
+        "./search-skill-catalog",
+        "./project-rules-file",
+        "./context-engineering",
+        "./dispatching-parallel-agents",
+        "./handoff",
+        "./codex-claude-resume",
+        "./t3-workflows",
+        "./computer-use",
+        "./ax",
+        "./rtk-token-optimized-cli",
+        "./skill-creator"
+      ]
+    }
+  ]
 }

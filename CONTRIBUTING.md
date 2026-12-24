@@ -160,11 +160,13 @@ Overlap is inevitable as the library grows. If two skills drift too close:
 
 ## Generated files
 
-Add a new skill to one group in `setup/catalog-groups.json`, then regenerate:
+Add a new skill to one group in `setup/catalog-groups.json`. Add a `notes` entry if people
+should hear about a license, a strict policy, or data that leaves the machine, and a rule in
+`setup/signals.json` if a file or command shows that a project needs it. Then regenerate:
 
 ```bash
 python3 setup/build_catalog.py --apply   # CATALOG.md
-python3 setup/build_readme.py --apply    # README index, skill count, shelf artwork
+python3 setup/build_readme.py --apply    # README index, skill count, artwork, Claude marketplace
 ```
 
 CI fails when these files are stale. Do not edit them by hand.
