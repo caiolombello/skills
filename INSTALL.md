@@ -38,6 +38,9 @@ Run the installer from there and add `--link` in steps 4 and 5, so they keep one
 To look further, use `--list --area NAME`. Areas are `plan`, `code`, `frontend`, `review`,
 `git`, `security`, `cloud`, `operations`, `writing`, and `agents`.
 
+If the person uses the `bornage` or `falatrace` command, its skill is in that tool's own
+repository. The [README](README.md#skills-that-live-with-their-tool) has the links. The installer does not manage it.
+
 ## 3. Choose three to eight
 
 Every installed description takes space in every session, and clients cut the list when
