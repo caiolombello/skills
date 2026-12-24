@@ -150,13 +150,29 @@ gh issue develop <issue-number> --checkout
 
 ### Release
 
+Use the project's own release script or workflow if it has one. Publishing notifies
+watchers and package feeds, so do it only when the user asked for a release.
+
 ```bash
-gh release create v1.2.0 \
-  --title "v1.2.0" \
-  --notes-file CHANGELOG.md \
-  --target main
+# notes.md holds only this version's section, not the whole changelog.
+# The tag is already pushed; --verify-tag stops gh from creating a missing one.
+gh release create v1.2.0 --draft --verify-tag \
+  --title "v1.2.0" --notes-file notes.md dist/*
+
+# Check what people will download, not the local build.
+check_dir=$(mktemp -d)
+gh release download v1.2.0 --dir "$check_dir"
+(cd "$check_dir" && sha256sum --strict -c SHA256SUMS)   # if the project ships one
+
+gh release edit v1.2.0 --draft=false
 ```
-Never `--latest` on pre-releases. Never delete a release without confirmation.
+
+- The version in the code, the tag, and the changelog heading must match.
+- Use `--prerelease` for alpha and beta versions, and never `--latest` with it.
+- Checksums in the same release catch a damaged download, not a compromised account. Only a
+  signature or attestation made elsewhere does that, so do not present them as one.
+- Never replace the files of a published version. Release a new one.
+- Never delete a release without confirmation.
 
 ### Manage repository secrets
 
