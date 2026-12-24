@@ -123,6 +123,16 @@ For writing, `natural-writing` covers messages, `blog-posting` articles, and
 
 </details>
 
+### Skills that live with their tool
+
+These follow the version of a command-line tool, so they stay in its repository.
+Install one only if you use the tool:
+
+| Skill | Use it to | Install |
+| --- | --- | --- |
+| [bornage](https://github.com/caiolombello/bornage/blob/main/skills/bornage/SKILL.md) | Read AWS and Kubernetes inventory: what exists, what uses it, what is unused, exposed, or expiring | `npx skills add caiolombello/bornage` |
+| [falatrace](https://github.com/caiolombello/falatrace/blob/main/skills/falatrace/SKILL.md) | Find a recorded meeting and answer from its transcript, with timestamps | `npx skills add caiolombello/falatrace` |
+
 ## What to expect from a skill
 
 - **It says when not to use it.** Each description separates close neighbors.
