@@ -1,6 +1,6 @@
 ---
 name: context-engineering
-description: "Use when selecting, refreshing, or reducing task context, or judging whether the session context is too full or stale: project rules, relevant sources, errors, and history. Prefer progressive loading; delegate only for a concrete isolation or parallelism benefit."
+description: "Use when selecting, refreshing, or reducing task context, judging whether the session context is too full or stale, or measuring where agent tokens go and how to spend fewer: project rules, relevant sources, errors, and history. Prefer progressive loading; delegate only for a concrete isolation or parallelism benefit."
 ---
 
 <!-- Inspired by addyosmani/agent-skills context-engineering (MIT). See ../CREDITS.md -->
@@ -97,6 +97,33 @@ Long conversations accumulate stale context and attention drift.
 - Use the [`handoff`](../handoff) skill at the end of a long session so the next session can start fresh without losing state.
 
 **Judging how full the context is.** Use only metrics the client actually exposes and report the observed value with its source. Do not assume a `/context` command exists or invent percentages. If no metric is accessible, say exact usage is unavailable and give a qualitative recommendation from observable signals (repeated context, stale references, loss of focus). Suggest compaction or a new conversation only when the client supports it and the signals justify it; numeric thresholds are client-specific heuristics, not universal rules.
+
+## Measure token use before optimizing
+
+When the user asks where tokens go or how to spend fewer, measure first. [`scripts/token_report.py`](scripts/token_report.py) reads local Claude Code and Codex transcripts offline, counts copied history once, and prints aggregates:
+
+```bash
+python3 <skill-dir>/scripts/token_report.py --days 30
+python3 <skill-dir>/scripts/token_report.py --days 30 --exclude-project <text>   # one large project hides the rest
+```
+
+- Dollar values are API-price equivalents for comparing activities, not a bill or a measure of subscription quota. Prices are dated in [`assets/model-prices.json`](assets/model-prices.json); check the linked pages and update the file when the date is old or a model shows as not priced.
+- `--details` prints project folders and private tool names. Keep that output local.
+- Signals are upper bounds and overlap. Do not add them or promise them as savings.
+- One large project can hide the rest. Report it apart from routine work, because a lever may help only one of them.
+
+Match the largest line to a lever. Check that the installed client version supports a setting, show the exact change, and apply it only when the user asked for the change.
+
+| Largest cost | Lever |
+|---|---|
+| Subagents on an expensive model | A cheaper default for delegated work: `CLAUDE_CODE_SUBAGENT_MODEL` in Claude Code, `agents.default_subagent_model` in Codex. An explicit model at spawn wins over both. Compare results on real tasks first |
+| Context rewritten after waits of 5 to 60 minutes | Do not keep a subagent waiting on a long command: return, and let the main session wait. If one agent type must wait, `experimental.cacheTtl: 1h` in its definition may help. A one-hour write costs more, so a global one-hour setting can cancel the gain |
+| Start context | Turn off unused connectors, MCP servers and plugins; shorten rules files; give narrow agents a `tools` list |
+| Long tool output | Ask the command for less: a line range, a count, only the failures. Do not lower the client output limit without a comparison: in one test an 8,000-character limit gave 40% more calls for the same cost |
+| Conversation read again on every call | A new session for unrelated work, or an earlier compaction (`autoCompactWindow`, `model_auto_compact_token_limit`). Compaction costs tokens and loses detail |
+| Many calls of the same kind in a row | Put the reads or queries you already know you need in one call |
+
+**Before building a helper tool,** find its line in the report: the line is the most the tool can save. Then compare agents with and without it on the same tasks, counting calls, context and correct answers. A helper that agents ignore, or that adds calls, costs tokens. A script is still worth writing when it makes a repeated procedure reliable; do not claim a token saving for it without that comparison.
 
 ## Context packing strategies
 
