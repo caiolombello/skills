@@ -6,6 +6,12 @@ description: Use whenever running the AWS CLI, for inventory, diagnosis, verific
 
 Use AWS CLI for inventory, diagnosis and verification. Create, update, delete and deploy AWS infrastructure through [terraform-iac-expert](../terraform-iac-expert/SKILL.md), which owns the workflow policy and the live-incident exception.
 
+## Prefer bornage for inventory
+
+If the `bornage` command is installed and `bornage target list` shows a target for the account and Region, use it with its [`bornage` skill](https://github.com/caiolombello/bornage/blob/main/skills/bornage/SKILL.md) for what exists, what uses it, and what is unused, exposed or expiring. It is read-only, limited to the targets the operator chose, and says what it could not read.
+
+Use the AWS CLI when bornage is not installed, no target covers the account and Region, or the task needs something bornage does not read, such as logs, metrics or one setting outside its operations. If bornage denies a read, report the denial instead of repeating it with `aws`.
+
 ## Non-negotiables
 
 1. Pass `--profile` explicitly for profile-based sessions and `--region` for regional services. For CI with injected OIDC credentials, verify the federated identity and target Region.
