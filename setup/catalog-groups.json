@@ -1,4 +1,16 @@
 {
+  "areas": {
+    "plan": "Plan and decide",
+    "code": "Write code",
+    "frontend": "Frontend",
+    "review": "Review and verify",
+    "git": "Git and pull requests",
+    "security": "Security",
+    "cloud": "Cloud and infrastructure",
+    "operations": "Ship and operate",
+    "writing": "Write and communicate",
+    "agents": "Run agents"
+  },
   "groups": {
     "Plan and decide": ["brainstorming", "product-management", "delivery-coordination", "spec-first-planning", "executing-plans", "aidlc-workflow", "architecture-decision-records", "doubt-driven-review", "throwaway-prototype"],
     "Write code": ["llm-coding-discipline", "investigate-before-editing", "docs-verified-coding", "incremental-implementation", "test-driven-development", "diagnose", "performance-optimization", "code-simplification", "api-and-interface-design", "mcp-development", "zoom-out"],
@@ -27,5 +39,15 @@
     "rtk-token-optimized-cli": "rtk",
     "t3-workflows": "T3 Code",
     "terraform-iac-expert": "terraform or tofu"
+  },
+  "notes": {
+    "ai-interface-design": "Not MIT: requires attribution and restricts gambling and betting use.",
+    "aidlc-workflow": "Heavy process; only for work that asks for AI-DLC by name.",
+    "delivery-coordination": "Written for Jira-based teams.",
+    "pass-cli-secrets": "Assumes Proton Pass for personal secrets and Bitwarden or Vaultwarden for team secrets.",
+    "security-investigation": "Its lookup script sends the public IPs you look up to external services; --no-disclose uses only downloaded lists.",
+    "skill-creator": "Apache 2.0. Vendored from Anthropic; skip it if your client already ships one.",
+    "terraform-iac-expert": "Applies only through an authorized pipeline, sandbox included, except during a live incident.",
+    "git-hygiene": "Requires Conventional Commits and refuses to force-push main."
   }
 }

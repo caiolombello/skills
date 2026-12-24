@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the README skill index and shelf artwork against the source; write only with --apply.
+"""Check the README index, shelf artwork and Claude marketplace against the source; write only with --apply.
 
 Every book in the artwork is a real skill: a longer name makes a taller book,
 filled books are the keep-set, and outlined ones are found on demand.
@@ -118,6 +118,22 @@ def replace(text, marker, content):
     return f"{head}{start}\n{content}\n{end}{tail}"
 
 
+def marketplace(text, areas, groups):
+    """One Claude plugin per area, reading the root folders, so no skill is duplicated in the repository.
+
+    The frontend area is left to the hand-written caio-frontend package, which other clients use too.
+    """
+    data = json.loads(text)
+    data["plugins"] = [entry for entry in data["plugins"] if entry["source"] != "./"]
+    for area, title in areas.items():
+        if area != "frontend":
+            members = groups[title]
+            data["plugins"].append({"name": f"caio-{area}", "source": "./", "strict": False,
+                                    "description": f"{title}: {', '.join(members)}",
+                                    "skills": [f"./{name}" for name in members]})
+    return json.dumps(data, indent=2) + "\n"
+
+
 def render(repo):
     names = [path.name for path in source_skills(repo)]
     groups, requires = load_groups(repo, names)
@@ -126,6 +142,12 @@ def render(repo):
     readme = replace(readme, "skill-count", badge(len(names)))
     readme = replace(readme, "skill-index", index(groups, requires, core))
     files = {"README.md": readme}
+    plugins = repo / ".claude-plugin/marketplace.json"
+    if plugins.is_file():
+        areas = json.loads((repo / "setup/catalog-groups.json").read_text(encoding="utf-8")).get("areas", {})
+        if set(areas.values()) != set(groups):
+            raise ValueError("setup/catalog-groups.json: every group needs exactly one area")
+        files[".claude-plugin/marketplace.json"] = marketplace(plugins.read_text(encoding="utf-8"), areas, groups)
     for theme in THEMES:
         files[f"assets/shelf-{theme}.svg"] = shelf(groups, core, theme)
     return files
@@ -153,7 +175,7 @@ def main():
     if stale and not args.apply:
         print("Stale: " + ", ".join(stale) + "; regenerate with python3 setup/build_readme.py --apply")
         return 1
-    print("Generated " + ", ".join(stale) if stale else "README index and artwork match the source")
+    print("Generated " + ", ".join(stale) if stale else "README index, artwork and Claude marketplace match the source")
     return 0
 
 

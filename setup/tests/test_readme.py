@@ -62,6 +62,20 @@ class ReadmeTests(unittest.TestCase):
         self.assertIn("listed twice: alpha", output)
         self.assertIn("unknown skill: gone", output)
 
+    def test_marketplace_gets_one_entry_per_area_and_keeps_packages(self):
+        target = self.repo / ".claude-plugin/marketplace.json"
+        target.parent.mkdir()
+        package = {"name": "caio-frontend", "source": "./plugins/caio-frontend"}
+        target.write_text(json.dumps({"name": "x", "plugins": [package, {"name": "old", "source": "./"}]}))
+        self.assertIn("exactly one area", self.run_cli("--apply", code=2))
+        data = {"groups": {"One": ["alpha"], "Two": ["beta-tool"]}, "requires": {}, "areas": {"one": "One", "frontend": "Two"}}
+        (self.repo / "setup/catalog-groups.json").write_text(json.dumps(data))
+        self.run_cli("--apply")
+        entries = json.loads(target.read_text())["plugins"]
+        self.assertEqual(entries[0], package)
+        self.assertEqual([(entry["name"], entry["skills"]) for entry in entries[1:]], [("caio-one", ["./alpha"])])
+        self.run_cli()
+
     def test_missing_marker_is_an_error(self):
         (self.repo / "README.md").write_text("no markers\n")
         self.assertIn("skill-count", self.run_cli("--apply", code=2))

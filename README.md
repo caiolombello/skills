@@ -6,7 +6,7 @@
 # skills
 
 **A working library of agent skills for software, cloud, and security work.**
-Install a small core. The rest stays on the shelf until a task needs it.
+Install a few. The rest stays on the shelf until a task needs it.
 
 <p>
 <a href="https://github.com/caiolombello/skills/actions/workflows/validate.yml"><img alt="Validation status" src="https://github.com/caiolombello/skills/actions/workflows/validate.yml/badge.svg?branch=main"></a>
@@ -24,25 +24,42 @@ they fit Claude Code, Codex, OpenCode, Kiro, and other tools that read `SKILL.md
 
 ## Quickstart
 
-Install one skill with the [skills CLI](https://github.com/vercel-labs/skills):
+**Ask your agent.** Paste this into Claude Code, Codex, or any agent with a shell:
 
-```sh
-npx skills add caiolombello/skills --skill diagnose
-```
+> Look at https://github.com/caiolombello/skills and install what fits me and this
+> project. Follow INSTALL.md in that repository.
 
-Or clone the library and install the core. The installer previews by default and
-supports updates and rollback:
+[INSTALL.md](INSTALL.md) tells the agent to pick a few skills, read them, preview,
+and leave your settings alone.
+
+**Or choose yourself.** This needs Git and Python 3.9 or later, and asks before it writes:
 
 ```sh
 git clone https://github.com/caiolombello/skills.git
 cd skills
-python3 setup/install.py --provider claude --manifest install-manifests/codex-keep.txt
-python3 setup/install.py --provider claude --manifest install-manifests/codex-keep.txt --apply
+python3 setup/install.py
 ```
 
-Use `--provider codex`, `opencode`, or `kiro` for other clients. For one area, use
-a focused manifest: `frontend.txt`, `review.txt`, `aws-infra.txt`, `writing.txt`,
-`content.txt`, or `agent-workflows.txt`.
+It finds your clients, looks at your project, and suggests skills with the reason
+for each. The same script also works without questions:
+
+```sh
+python3 setup/install.py --list
+python3 setup/install.py --provider auto --skill diagnose --skill code-review          # preview
+python3 setup/install.py --provider auto --skill diagnose --skill code-review --apply
+python3 setup/install.py --status        # also --update, --uninstall and --rollback
+```
+
+**Or use the tool you already have:**
+
+```sh
+npx skills add caiolombello/skills --skill diagnose           # skills CLI, this project; -g for all
+claude plugin marketplace add caiolombello/skills             # Claude Code, one area
+claude plugin install caio-security@caio-skills
+```
+
+Use one method per skill, or your client lists it twice. [Provider setup](setup/README.md)
+covers every client, area, and option.
 
 For UI work, also paste the
 [frontend quality bar](frontend-design/assets/agents-snippet.md) into your project's

@@ -1,0 +1,34 @@
+{
+  "starter": {
+    "skills": ["investigate-before-editing", "verification-before-completion", "diagnose"],
+    "why": "useful in any codebase"
+  },
+  "commands": {
+    "acli": ["atlassian-acli"],
+    "aws": ["awscli-workflows"],
+    "ax": ["ax"],
+    "bw": ["pass-cli-secrets"],
+    "gh": ["gh-cli-workflows"],
+    "glab": ["glab-cli-workflows"],
+    "helm": ["helm-workflows"],
+    "kubectl": ["kubectl-workflows"],
+    "pass-cli": ["pass-cli-secrets"],
+    "rtk": ["rtk-token-optimized-cli"],
+    "terraform": ["terraform-iac-expert"],
+    "tofu": ["terraform-iac-expert"]
+  },
+  "files": [
+    {"match": ["*.tf", "*.tofu"], "skills": ["terraform-iac-expert"]},
+    {"match": ["Chart.yaml", "helmfile.yaml"], "skills": ["helm-workflows"]},
+    {"match": ["kustomization.yaml", "kustomization.yml"], "skills": ["kubectl-workflows"]},
+    {"match": ["Dockerfile", "Dockerfile.*", "*.Dockerfile", "Containerfile"], "skills": ["container-image-hardening"]},
+    {"match": [".github/workflows/*.yml", ".github/workflows/*.yaml"], "skills": ["github-actions-workflows"]},
+    {"match": [".gitlab-ci.yml"], "skills": ["gitlab-ci-workflows"]},
+    {"match": ["*.tsx", "*.jsx", "*.vue", "*.svelte", "*.astro"], "skills": ["frontend-development", "frontend-design"]},
+    {"match": ["schema.prisma", "alembic.ini", "*/migrations/*", "migrations/*"], "skills": ["database-migrations"]},
+    {"match": ["openapi.yaml", "openapi.yml", "openapi.json", "swagger.yaml", "swagger.json", "*.proto"], "skills": ["api-and-interface-design"]},
+    {"match": ["pnpm-workspace.yaml", "turbo.json", "nx.json"], "skills": ["monorepo-strategy"]},
+    {"match": ["catalog-info.yaml"], "skills": ["backstage-scaffolder-architect"]},
+    {"match": ["test_*.py", "*_test.py", "*_test.go", "*.test.ts", "*.test.tsx", "*.test.js", "*.spec.ts", "*.spec.js"], "skills": ["test-driven-development"]}
+  ]
+}

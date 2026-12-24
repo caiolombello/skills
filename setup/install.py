@@ -1,6 +1,19 @@
 #!/usr/bin/env python3
-"""Selective, offline Agent Skills installer. Python 3.9+, standard library only."""
+"""Selective, offline Agent Skills installer. Python 3.9+, standard library only.
+
+  install.py                                    guided setup, in a terminal
+  install.py --recommend --project DIR          what fits this machine and project
+  install.py --list                             every skill, by area
+  install.py --provider auto --skill NAME       preview; add --apply to write
+  install.py --status                           what is installed, linked or outdated
+  install.py --update                           preview updates of installed copies
+  install.py --uninstall --skill NAME           preview removal; undo with --rollback
+
+Everything previews by default and works offline. Add --json for machine-readable
+output on stdout. Exit codes: 0 done, 1 refused with nothing written, 2 wrong usage.
+"""
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -20,6 +33,19 @@ PROVIDERS = {
     "cursor": ".cursor/skills",
     "antigravity": ".gemini/config/skills",
     "antigravity-cli": ".gemini/antigravity-cli/skills",
+}
+# Clients that also read ~/.agents/skills. One copy there serves all of them.
+SHARED = ("codex", "opencode", "gemini", "cursor")
+# How to tell that a client is present: a command, or a folder it creates.
+CLIENTS = {
+    "claude": (("claude",), (".claude",)),
+    "codex": (("codex",), (".codex",)),
+    "opencode": (("opencode",), (".config/opencode",)),
+    "gemini": (("gemini",), (".gemini/settings.json",)),
+    "cursor": (("cursor", "cursor-agent"), (".cursor",)),
+    "kiro": (("kiro", "kiro-cli"), (".kiro",)),
+    "antigravity": (("antigravity",), (".gemini/config",)),
+    "antigravity-cli": ((), (".gemini/antigravity-cli",)),
 }
 REPO = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -207,67 +233,216 @@ def load_installed(state, home):
     return installed
 
 
-def selection(args):
+def detect(home):
+    """Clients present for this home. Commands count only for the real one, not a test home."""
+    real = home == Path.home().resolve()
+    return [name for name, (commands, folders) in CLIENTS.items()
+            if any((home / folder).exists() for folder in folders)
+            or (real and any(shutil.which(command) for command in commands))]
+
+
+def providers(args, home):
+    """Expand ``auto`` to the fewest skill folders that reach every client found."""
+    chosen = []
+    for name in args.provider or []:
+        if name != "auto":
+            chosen.append(name)
+            continue
+        found = detect(home)
+        if not found:
+            raise ValueError("No client found; name one with --provider (see --list-providers)")
+        if not args.guided:
+            print("Clients found: " + ", ".join(found))
+        chosen += dict.fromkeys("codex" if client in SHARED else client for client in found)
+    return list(dict.fromkeys(chosen))
+
+
+def areas():
+    """Area name to skills, from the same file that builds the README index."""
+    data = read_json(REPO / "setup/catalog-groups.json", {})
+    return {area: data["groups"][title] for area, title in data.get("areas", {}).items()}
+
+
+def selected_names(args):
     names = []
     if args.manifest:
-        for line in Path(args.manifest).read_text().splitlines():
+        for line in Path(args.manifest).read_text(encoding="utf-8").splitlines():
             name = line.split("#", 1)[0].strip()
             if name:
                 names.append(name)
+    for area in args.area or []:
+        known = areas()
+        if area not in known:
+            raise ValueError(f"Unknown area: {area}. Choose from: {', '.join(known)}")
+        names.extend(known[area])
     names.extend(args.skill or [])
-    if not names:
-        raise ValueError("Select --skill NAME (repeatable) or --manifest PATH; no bulk default")
-    sources = []
-    for name in dict.fromkeys(names):
+    for name in names:
         if not NAME.fullmatch(name) or name in {"synced", "anthropic-skills"}:
             raise ValueError(f"Invalid/reserved skill name: {name}")
-        source = REPO / name
-        if source.is_symlink() or not (source / "SKILL.md").is_file():
-            raise ValueError(f"Missing ordinary source skill: {name}")
-        snapshot = fingerprint(source, source=True)
-        if any("link" in value for value in snapshot["files"].values()):
-            raise ValueError(f"Source contains symlinks; inspect separately: {name}")
-        sources.append((name, source, snapshot))
-    return sources
+    return list(dict.fromkeys(names))
 
 
-def plan(args, home, state):
-    if not args.provider:
-        raise ValueError("Select --provider NAME (repeatable); use --list-providers")
-    installed = load_installed(state, home)
-    operations = []
-    seen = set()
-    sources = selection(args)
-    for provider in args.provider:
+def load_source(name):
+    source = REPO / name
+    if source.is_symlink() or not (source / "SKILL.md").is_file():
+        raise ValueError(f"Missing ordinary source skill: {name}")
+    snapshot = fingerprint(source, source=True)
+    if any("link" in value for value in snapshot["files"].values()):
+        raise ValueError(f"Source contains symlinks; inspect separately: {name}")
+    return source, snapshot
+
+
+def selection(args):
+    names = selected_names(args)
+    if not names:
+        raise ValueError("Select --skill NAME (repeatable), --area NAME or --manifest PATH; no bulk default")
+    return [(name, *load_source(name)) for name in names]
+
+
+def provider_roots(args, home):
+    """Skill folders for the chosen providers, each once."""
+    roots = {}
+    for provider in providers(args, home):
         # Resolve an existing provider-root alias, but never a skill-name alias.
         root = bounded(home / PROVIDERS[provider], home)
         if root not in {home / path for path in PROVIDERS.values()}:
             raise ValueError(f"Provider root redirects outside native skill roots: {root}")
+        roots.setdefault(root, provider)
+    return list(roots)
+
+
+def points_here(target, source):
+    return target.is_symlink() and target.resolve() == source.resolve()
+
+
+def other_checkout(target):
+    """True for a link into another clone of this library, such as the one that updates itself."""
+    source = target.resolve()
+    return (target.is_symlink() and source.name == target.name and (source / "SKILL.md").is_file()
+            and (source.parent / "setup/install.py").is_file())
+
+
+def install_action(target, source, before, after, managed, link):
+    """What installing one skill means for one destination. Raises when it would lose content."""
+    if managed and before["kind"] != "absent" and before != managed["fingerprint"]:
+        raise ValueError(f"Managed destination changed locally; preserve it: {target}")
+    if before["kind"] == "absent":
+        if managed and link:
+            raise ValueError(f"A copy was deleted by hand; clear its record with --uninstall before linking: {target}")
+        # Includes a managed copy deleted by hand: no user content is at risk.
+        return "link" if link else "install"
+    if managed:
+        if link:
+            raise ValueError(f"A managed copy exists; uninstall it before linking: {target}")
+        return "unchanged" if before == after else "update"
+    if points_here(target, source):
+        # An existing live checkout link needs neither adoption nor copying.
+        return "existing-link"
+    if other_checkout(target):
+        raise ValueError(f"Already linked to another checkout ({target.resolve().parent}); preserve it: {target}")
+    raise ValueError(f"Unmanaged destination exists; no overwrite: {target}")
+
+
+def uninstall_action(target, source, before, managed):
+    if managed:
+        if before["kind"] != "absent" and before != managed["fingerprint"]:
+            raise ValueError(f"Managed destination changed locally; preserve it: {target}")
+        return "remove"
+    if before["kind"] == "absent":
+        return "not-installed"
+    if points_here(target, source):
+        return "unlink"
+    raise ValueError(f"Not installed by this tool; preserve it: {target}")
+
+
+def plan(args, home, state):
+    """Return (operations, installed, conflicts). Conflicts never carry an operation."""
+    installed = load_installed(state, home)
+    operations, conflicts = [], []
+
+    def add(target, source, after, decide):
+        before, managed = fingerprint(target), installed.get(str(target))
+        try:
+            action = decide(before, managed)
+        except ValueError as error:
+            conflicts.append(str(error))
+            return
+        operations.append({"action": action, "target": str(target), "source": str(source),
+                           "before": before, "after": after})
+    if args.update:
+        roots = set(provider_roots(args, home)) if args.provider else None
+        names = selected_names(args)
+        for key in sorted(installed):
+            target = Path(key)
+            if (roots is not None and target.parent not in roots) or (names and target.name not in names):
+                continue
+            try:
+                native_target(key, home)
+            except ValueError:
+                continue  # Its root is now an alias; load_installed already warned.
+            source = REPO / target.name
+            if not (source / "SKILL.md").is_file():
+                add(target, source, installed[key]["fingerprint"], lambda before, managed: "source-removed")
+                continue
+            source, after = load_source(target.name)
+            add(target, source, after, lambda before, managed: "missing" if before["kind"] == "absent" else
+                install_action(target, source, before, after, managed, False))
+        return operations, installed, conflicts
+    if not args.provider:
+        raise ValueError("Select --provider NAME (repeatable) or --provider auto; use --list-providers")
+    if args.uninstall:
+        names = selected_names(args)
+        if not names:
+            raise ValueError("Select what to uninstall with --skill NAME, --area NAME or --manifest PATH")
+        for root in provider_roots(args, home):
+            for name in names:
+                target, source = root / name, REPO / name
+                add(target, source, {"kind": "absent"},
+                    lambda before, managed: uninstall_action(target, source, before, managed))
+        return operations, installed, conflicts
+    sources = selection(args)
+    for root in provider_roots(args, home):
         for name, source, after in sources:
             target = root / name
-            key = str(target)
-            if key in seen:
+            add(target, source, after,
+                lambda before, managed: install_action(target, source, before, after, managed, args.link))
+    return operations, installed, conflicts
+
+
+def status(home, state):
+    """Read-only view of every skill folder that exists, one entry per real folder."""
+    installed = load_installed(state, home)
+    result, seen = [], set()
+    for provider, folder in PROVIDERS.items():
+        root = (home / folder).resolve()
+        if root in seen or not root.is_dir():
+            continue
+        seen.add(root)
+        skills = {}
+        for child in sorted(root.iterdir()):
+            if child.name.startswith("."):
                 continue
-            seen.add(key)
-            before = fingerprint(target)
-            managed = installed.get(key)
-            if managed and before["kind"] == "absent":
-                # Deleted by hand: no user content is at risk, so install again.
-                action = "install"
-            elif managed:
-                if before != managed["fingerprint"]:
-                    raise ValueError(f"Managed destination changed locally; preserve it: {target}")
-                action = "unchanged" if before == after else "update"
-            elif before["kind"] == "absent":
-                action = "install"
-            elif before["kind"] == "symlink" and target.resolve() == source.resolve():
-                # An existing live checkout link needs neither adoption nor copying.
-                action = "existing-link"
-            else:
-                raise ValueError(f"Unmanaged destination exists; no overwrite: {target}")
-            operations.append({"action": action, "target": key, "source": str(source),
-                               "before": before, "after": after})
-    return operations, installed
+            source, managed = REPO / child.name, installed.get(str(child))
+            if managed:
+                current = fingerprint(child)
+                skills[child.name] = ("edited" if current != managed["fingerprint"] else
+                                      "source-removed" if not (source / "SKILL.md").is_file() else
+                                      "current" if current == fingerprint(source, source=True) else "outdated")
+            elif child.is_symlink() and not child.exists():
+                skills[child.name] = "broken-link"
+            elif source.is_dir() and points_here(child, source):
+                skills[child.name] = "linked"
+            elif other_checkout(child):
+                skills[child.name] = "linked-elsewhere"
+            elif (child / "SKILL.md").is_file():
+                skills[child.name] = "other"
+        for key in installed:
+            if Path(key).parent == root and Path(key).name not in skills:
+                skills[Path(key).name] = "missing"
+        checkouts = {str(child.resolve().parent) for child in root.iterdir()
+                     if skills.get(child.name) in ("linked", "linked-elsewhere")}
+        result.append({"provider": provider, "path": str(root), "skills": skills, "linked_to": sorted(checkouts)})
+    return result
 
 
 def restore_paths(op, journal):
@@ -351,17 +526,22 @@ def rollback(journal, state, home, apply):
         if not isinstance(op["source"], str) or Path(op["source"]).name != target.name:
             raise ValueError("Invalid transaction source")
         check_snapshot(op["before"], absent=True)
-        check_snapshot(op["after"])
+        removed = op["action"] == "remove"
+        check_snapshot(op["after"], absent=removed)
         op["before"], op["after"] = normalize(op["before"]), normalize(op["after"])
         previous = op["previous_record"]
         if previous is not None:
             check_owner(previous)
             previous["fingerprint"] = normalize(previous["fingerprint"])
-        # An install may carry the record of a managed copy that was deleted by hand.
-        if (op["action"] == "install" and op["before"] != {"kind": "absent"}) or (op["action"] == "update" and (previous is None or previous["fingerprint"] != op["before"])) or op["action"] not in {"install", "update"}:
+        # An install or removal may carry the record of a managed copy that was deleted by hand.
+        absent = op["before"] == {"kind": "absent"}
+        recorded = previous is not None and previous["fingerprint"] == op["before"]
+        if not {"install": absent, "update": recorded,
+                "remove": op["after"] == {"kind": "absent"} and previous is not None and (absent or recorded),
+                }.get(op["action"], False):
             raise ValueError("Inconsistent transaction operation")
         owner = installed.get(str(target))
-        after_owner = {"fingerprint": op["after"], "transaction": journal}
+        after_owner = None if removed else {"fingerprint": op["after"], "transaction": journal}
         if owner != after_owner and not (record["status"] == "prepared" and owner == previous):
             raise ValueError(f"Later or inconsistent transaction owns destination: {target}")
         check_restore_scratch(op, journal, state / "backups" / journal)
@@ -392,11 +572,31 @@ def rollback(journal, state, home, apply):
             remove(scratch)
 
 
+def change_links(operations):
+    """Links to this checkout hold no content of their own, so they need no backup."""
+    changed = 0
+    for op in operations:
+        target, source = Path(op["target"]), Path(op["source"])
+        if op["action"] == "link":
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.symlink_to(source, target_is_directory=True)  # Fails if anything exists there.
+        elif op["action"] == "unlink":
+            if not points_here(target, source):
+                raise ValueError(f"Destination changed during planning; rerun: {target}")
+            target.unlink()
+        else:
+            continue
+        changed += 1
+    return changed
+
+
 def install(operations, installed, state):
-    changes = [op for op in operations if op["action"] in {"install", "update"}]
+    """Apply a plan. Returns the transaction ID, or None when no copy changed."""
+    linked = change_links(operations)
+    changes = [op for op in operations if op["action"] in {"install", "update", "remove"}]
     if not changes:
-        print("No changes; already installed or linked.")
-        return
+        print(f"Changed {linked} links." if linked else "No changes; nothing to do.")
+        return None
     transaction = uuid.uuid4().hex
     # Printed before the first write so an interrupted run can be recovered.
     print(f"Transaction: {transaction}", flush=True)
@@ -417,6 +617,7 @@ def install(operations, installed, state):
                   f"Remove {state / 'backups' / transaction} if it exists.", file=sys.stderr)
         raise
     print(f"Applied transaction: {transaction}")
+    return transaction
 
 
 def apply_transaction(transaction, changes, installed, state, journal):
@@ -427,7 +628,9 @@ def apply_transaction(transaction, changes, installed, state, journal):
     # Back up and verify every operation before the first destination write.
     for index, op in enumerate(changes):
         target = Path(op["target"])
-        if fingerprint(target) != op["before"] or fingerprint(Path(op["source"]), source=True) != op["after"]:
+        removing = op["action"] == "remove"
+        if fingerprint(target) != op["before"] or (
+                not removing and fingerprint(Path(op["source"]), source=True) != op["after"]):
             raise ValueError("Source or destination changed during planning; rerun")
         op = dict(op, phase="ready", backup=str(index), previous_record=installed.get(str(target)))
         if op["before"]["kind"] != "absent":
@@ -441,6 +644,13 @@ def apply_transaction(transaction, changes, installed, state, journal):
             target = Path(op["target"])
             if fingerprint(target) != op["before"]:
                 raise ValueError(f"Destination changed during transaction: {target}")
+            if op["action"] == "remove":
+                op["phase"] = "publishing"
+                save_json(journal, record)
+                written.append(op)
+                remove(target)
+                installed.pop(str(target), None)
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             staged = backup_root / ("staged-" + op["backup"])
             shutil.copytree(op["source"], staged, ignore=IGNORE)
@@ -461,51 +671,159 @@ def apply_transaction(transaction, changes, installed, state, journal):
         raise
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=PROVIDERS, action="append")
-    parser.add_argument("--skill", action="append")
-    parser.add_argument("--manifest")
-    parser.add_argument("--home", type=Path, default=Path.home(), help="Override only for isolated tests")
-    parser.add_argument("--apply", action="store_true", help="Write; default is dry-run")
-    parser.add_argument("--rollback", help="Transaction ID; preview unless --apply")
-    parser.add_argument("--list-providers", action="store_true")
-    args = parser.parse_args()
-    if args.list_providers:
-        for name, path in PROVIDERS.items():
-            print(f"{name}: ~/{path}")
-        return
-    if args.rollback and not re.fullmatch(r"[a-f0-9]{32}", args.rollback):
-        parser.error("Invalid transaction ID")
-    home = args.home.expanduser().resolve()
+def execute(args, home):
+    """Preview or apply one request. Returns a JSON-ready summary and prints the readable one."""
     state = home / ".local/state/caiolombello-skills"
     lock = state / "lock"
     locked = False
+    summary = {"applied": False, "operations": [], "conflicts": [], "transaction": None}
     try:
         check_state_paths(state, args.rollback)
+        if args.status:
+            summary = {"library": str(REPO), "clients": detect(home), "roots": status(home, state)}
+            print("Clients found: " + (", ".join(summary["clients"]) or "none"))
+            for root in summary["roots"]:
+                print(f"\n{root['path']}")
+                groups = {}
+                for name, value in root["skills"].items():
+                    groups.setdefault(value, []).append(name)
+                for value, names in sorted(groups.items()):
+                    print(f"  {value} ({len(names)}): {', '.join(names)}")
+                for checkout in root["linked_to"]:
+                    print(f"  links go to {checkout}; add more from there with --link")
+            return summary
         if args.apply:
             state.mkdir(parents=True, exist_ok=True)
-            lock.mkdir()  # Concurrent apply/rollback must not share a transaction.
+            try:
+                lock.mkdir()  # Concurrent apply/rollback must not share a transaction.
+            except FileExistsError:
+                raise ValueError(f"Another run holds the lock, or one was killed. If none is running, remove: {lock}") from None
             locked = True
         if args.rollback:
             rollback(args.rollback, state, home, args.apply)
+            summary.update(applied=args.apply, transaction=args.rollback)
+            return summary
+        operations, installed, conflicts = plan(args, home, state)
+        summary["conflicts"] = conflicts
+        summary["operations"] = [{"action": op["action"], "skill": Path(op["target"]).name, "target": op["target"]}
+                                 for op in operations]
+        for op in operations:
+            print(f"{op['action']}: {op['target']}")
+        for conflict in conflicts:
+            print(f"conflict: {conflict}", file=sys.stderr)
+        if conflicts and not args.skip_conflicts:
+            raise ValueError(f"{len(conflicts)} conflict(s); nothing written. "
+                             "Resolve them, or add --skip-conflicts to leave those skills as they are.")
+        if args.apply:
+            summary["transaction"] = install(operations, installed, state)
+            summary["applied"] = True
+            if summary["transaction"]:
+                summary["undo"] = undo(home, summary["transaction"])
+                print(f"Undo with: {summary['undo']}")
+            if any(op["action"] in {"install", "update", "remove", "link", "unlink"} for op in operations):
+                print("Start a new session in your client to load the change.")
         else:
-            operations, installed = plan(args, home, state)
-            for op in operations:
-                print(f"{op['action']}: {op['target']}")
-            if args.apply:
-                install(operations, installed, state)
-            else:
+            if not args.guided:
                 print("Dry-run; nothing written. Add --apply after reviewing.")
-    except (ValueError, OSError, json.JSONDecodeError) as exc:
-        parser.exit(1, f"{exc}\n")
-    except KeyboardInterrupt:
-        parser.exit(130, "Interrupted. Run the same --rollback command again to finish recovery.\n"
-                    if args.rollback else "Interrupted.\n")
+        return summary
+    except (ValueError, OSError) as error:
+        summary["error"] = str(error)
+        raise Refused(str(error), summary) from error
     finally:
         if locked:
             lock.rmdir()
 
 
+class Refused(Exception):
+    def __init__(self, message, summary):
+        super().__init__(message)
+        self.summary = summary
+
+
+def undo(home, transaction):
+    selected = "" if home == Path.home().resolve() else f" --home {shlex.quote(str(home))}"
+    return f"python3 {shlex.quote(str(REPO / 'setup/install.py'))}{selected} --rollback {transaction} --apply"
+
+
+def arguments(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    task = parser.add_argument_group("what to do (default: install the selected skills)")
+    task.add_argument("--recommend", action="store_true", help="suggest skills with reasons; writes nothing")
+    task.add_argument("--list", action="store_true", help="list skills by area; writes nothing")
+    task.add_argument("--status", action="store_true", help="show installed skills; writes nothing")
+    task.add_argument("--update", action="store_true", help="update installed copies from this checkout")
+    task.add_argument("--uninstall", action="store_true", help="remove copies and links made from this checkout")
+    task.add_argument("--rollback", metavar="ID", help="undo a transaction; preview unless --apply")
+    task.add_argument("--list-providers", action="store_true", help="show where each client reads skills")
+    pick = parser.add_argument_group("which skills and clients")
+    pick.add_argument("--provider", choices=["auto", *PROVIDERS], action="append",
+                      help="client to install for; repeatable. auto finds them and avoids duplicate copies")
+    pick.add_argument("--skill", action="append", metavar="NAME", help="repeatable")
+    pick.add_argument("--area", action="append", metavar="NAME", help="every skill of an area; see --list")
+    pick.add_argument("--manifest", metavar="PATH", help="file with one skill name per line")
+    pick.add_argument("--project", type=Path, metavar="DIR", help="project to look at, for --recommend")
+    pick.add_argument("--for", dest="need", action="append", metavar="TEXT",
+                      help="a task in English to search for, for --recommend; repeatable")
+    how = parser.add_argument_group("how")
+    how.add_argument("--apply", action="store_true", help="write; default is dry-run")
+    how.add_argument("--link", action="store_true", help="link to this checkout instead of copying; git pull updates it")
+    how.add_argument("--skip-conflicts", action="store_true", help="leave conflicting skills alone and do the rest")
+    how.add_argument("--json", action="store_true", help="JSON on stdout; messages go to stderr")
+    how.add_argument("--home", type=Path, default=Path.home(), help="override only for isolated tests")
+    parser.set_defaults(guided=False)
+    args = parser.parse_args(argv)
+    modes = [name for name in ("recommend", "list", "status", "update", "uninstall", "rollback", "list_providers")
+             if getattr(args, name)]
+    if len(modes) > 1:
+        parser.error("choose one of: --" + ", --".join(name.replace("_", "-") for name in modes))
+    if args.rollback and not re.fullmatch(r"[a-f0-9]{32}", args.rollback):
+        parser.error("Invalid transaction ID")
+    if args.link and modes:
+        parser.error("--link only applies when installing")
+    if args.apply and set(modes) & {"recommend", "list", "status", "list_providers"}:
+        parser.error("--apply does nothing here; this command only reads")
+    if (args.project or args.need) and not args.recommend:
+        parser.error("--project and --for go with --recommend")
+    return parser, args, modes
+
+
+def main():
+    parser, args, modes = arguments()
+    home = args.home.expanduser().resolve()
+    # With --json, stdout carries one JSON document and every message moves to stderr.
+    quiet = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
+    code = 0
+    try:
+        with quiet:
+            if args.list_providers:
+                result = {name: "~/" + path for name, path in PROVIDERS.items()}
+                for name, path in result.items():
+                    print(f"{name}: {path}")
+            elif args.list or args.recommend:
+                sys.dont_write_bytecode = True
+                import discover
+                result = (discover.show_list if args.list else discover.show_recommendations)(sys.modules[__name__], args, home)
+            elif not modes and not (args.provider or args.skill or args.area or args.manifest):
+                if args.json or not (sys.stdin.isatty() and sys.stdout.isatty()):
+                    parser.error("nothing selected. Try --recommend, --list or --status; agents: read INSTALL.md")
+                sys.dont_write_bytecode = True
+                import discover
+                result = discover.guided(sys.modules[__name__], args, home)
+            else:
+                result = execute(args, home)
+    except Refused as error:
+        result, code = error.summary, 1
+        print(error, file=sys.stderr)
+    except (ValueError, OSError) as error:
+        result, code = {"error": str(error)}, 1
+        print(error, file=sys.stderr)
+    except (KeyboardInterrupt, EOFError):
+        parser.exit(130, "Interrupted. Run the same --rollback command again to finish recovery.\n"
+                    if args.rollback else "Interrupted.\n")
+    if args.json:
+        print(json.dumps(result, indent=2))
+    return code
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
