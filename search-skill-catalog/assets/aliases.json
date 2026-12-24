@@ -1,4 +1,11 @@
 {
+  "en": {
+    "crashloopbackoff": "crashloopbackoff kubectl",
+    "k8s": "kubernetes kubectl",
+    "kubernetes": "kubernetes kubectl",
+    "pod": "pod kubectl",
+    "pods": "pod kubectl"
+  },
   "pt": {
     "agendar": "schedule",
     "agente": "agent",
