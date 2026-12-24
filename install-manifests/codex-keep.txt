@@ -1,25 +1,30 @@
-# Public always-on keep-set for Codex/Gemini.
+# Public always-on keep-set, for every client. search-skill-catalog finds the rest on demand.
 # Install into ~/.agents/skills/<name> -> this repo (NOT ~/.codex/skills).
 # Leave ~/.codex/skills/.system alone.
-# Machine-local private skills: codex-keep.local.txt (gitignored).
+# Tools you use weekly on one machine (kubectl, helm, acli) and private skills:
+# add them to codex-keep.local.txt (gitignored).
 search-skill-catalog
 llm-coding-discipline
-natural-writing
 investigate-before-editing
 verification-before-completion
-no-docs-unless-asked
 diagnose
+test-driven-development
 code-review
+receiving-code-review
 git-hygiene
 gh-cli-workflows
 pr-workflow
+pr-followup
+frontend-design
+frontend-development
 awscli-workflows
-kubectl-workflows
-helm-workflows
-pass-cli-secrets
-atlassian-acli
 terraform-iac-expert
-security-hardening
+executing-plans
+dispatching-parallel-agents
+deploy-safety
+pass-cli-secrets
+security-audit
+security-investigation
 incident-response
 incident-triage
-ax
+natural-writing
