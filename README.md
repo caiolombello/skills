@@ -67,9 +67,12 @@ repository does not claim one universal plugin format or automatic cloud sync.
 | [`code-review`](./code-review) | Find supported defects with review depth proportional to risk. |
 | [`git-hygiene`](./git-hygiene) | Safe git defaults, Conventional Commits. |
 | [`no-docs-unless-asked`](./no-docs-unless-asked) | Stop unrequested README/CHANGELOG creation. |
+| [`search-skill-catalog`](./search-skill-catalog) | Find any other skill here when a task needs it. |
 | [`verification-before-completion`](./verification-before-completion) | Prove done with evidence. |
 
-### On-demand (install when the domain is active)
+### On-demand (found when a task needs them)
+
+Install the core and let [`search-skill-catalog`](./search-skill-catalog) find the rest: a prompt hook suggests matching skills that are not installed. [Setup and measurements](search-skill-catalog/references/on-demand-setup.md).
 
 See [`install-manifests/codex-on-demand.txt`](./install-manifests/codex-on-demand.txt) for situational skills (`aidlc-workflow`, `mcp-development`, `deploy-safety`, CI workflows, migrations, FinOps, observability, AWS security, planning, …). Symlink individual folders only when you need them:
 
@@ -93,7 +96,7 @@ If Claude/OpenCode/Gemini/Kiro still have dozens of skills from a previous "inst
 ./install-manifests/prune-stale-installs.sh --codex-keep-only --apply
 ```
 
-After a `--codex-keep-only` prune, re-link on-demand skills individually when a domain becomes active.
+After a `--codex-keep-only` prune, `search-skill-catalog` still finds the unlinked skills. Re-link the ones a machine uses every week.
 
 ### Anti-pattern: install everything
 
@@ -223,6 +226,7 @@ replacing them.
 | [`blog-posting`](./blog-posting) | Draft and edit articles with a clear purpose, supported claims, and the author's voice. Complements `natural-writing`; the bundled lint offers advisory review, not an authorship test. |
 | [`pr-followup`](./pr-followup) | Follow a requested PR/MR through checks and verified feedback, using native events when available, preserving scope and stopping before any unauthorized merge. |
 | [`backstage-scaffolder-architect`](./backstage-scaffolder-architect) | Generates Backstage Scaffolder templates (template.yaml + skeleton) using `${{ ... }}` consistently in template.yaml and skeleton content, file names and paths. Useful if you run a Backstage developer portal. |
+| [`search-skill-catalog`](./search-skill-catalog) | Search the local library offline and load the best match, with a prompt hook that suggests skills you have not installed. |
 | [`skill-creator`](./skill-creator) | Official Anthropic skill for creating and iteratively improving skills. Vendored from [anthropics/skills](https://github.com/anthropics/skills) under Apache 2.0. |
 | [`skill-creator-opencode`](./skill-creator-opencode) | Adapter that runs the skill-creator trigger-eval loop against OpenCode instead of `claude -p`. Works with any provider / model. |
 

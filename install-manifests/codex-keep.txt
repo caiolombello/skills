@@ -2,6 +2,7 @@
 # Install into ~/.agents/skills/<name> -> this repo (NOT ~/.codex/skills).
 # Leave ~/.codex/skills/.system alone.
 # Machine-local private skills: codex-keep.local.txt (gitignored).
+search-skill-catalog
 llm-coding-discipline
 natural-writing
 investigate-before-editing

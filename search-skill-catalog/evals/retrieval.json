@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "purpose": "Short agent-style queries for the offline search. The body-text weight was chosen with these cases, so they guard against regressions and do not measure accuracy on unseen requests.",
+  "cases": [
+    {
+      "query": "pods stuck in CrashLoopBackOff check logs and events",
+      "expected": "kubectl-workflows"
+    },
+    {
+      "query": "helm release stuck pending-upgrade",
+      "expected": "helm-workflows"
+    },
+    {
+      "query": "nodes not scaling down consolidation",
+      "expected": "karpenter-workflows"
+    },
+    {
+      "query": "AWS bill went up this month find idle resources",
+      "expected": "cost-optimization-aws"
+    },
+    {
+      "query": "add not null column to large postgres table without downtime",
+      "expected": "database-migrations"
+    },
+    {
+      "query": "draw a C4 diagram of our architecture",
+      "expected": "architecture-diagrams"
+    },
+    {
+      "query": "create a jira ticket from the terminal",
+      "expected": "atlassian-acli"
+    },
+    {
+      "query": "add commit hooks with secret scanning",
+      "expected": "setup-pre-commit"
+    },
+    {
+      "query": "write a CLAUDE.md for this repo",
+      "expected": "project-rules-file"
+    },
+    {
+      "query": "reduce docker image size and run as non-root",
+      "expected": "container-image-hardening"
+    },
+    {
+      "query": "alert fires too often tune burn rate SLO",
+      "expected": "observability"
+    },
+    {
+      "query": "scrape table from html page",
+      "expected": "ax"
+    },
+    {
+      "query": "explain how this module fits together",
+      "expected": "zoom-out"
+    },
+    {
+      "query": "open merge request on self-hosted gitlab",
+      "expected": "glab-cli-workflows"
+    },
+    {
+      "query": "compress noisy command output to save tokens",
+      "expected": "rtk-token-optimized-cli"
+    },
+    {
+      "query": "resume a claude code session in codex",
+      "expected": "codex-claude-resume"
+    },
+    {
+      "query": "backstage software template",
+      "expected": "backstage-scaffolder-architect"
+    },
+    {
+      "query": "summarize the session so another agent can continue",
+      "expected": "handoff"
+    },
+    {
+      "query": "test a backup restore",
+      "expected": "disaster-recovery"
+    },
+    {
+      "query": "canary release with feature flag",
+      "expected": "deploy-safety"
+    },
+    {
+      "query": "write blog article",
+      "expected": "blog-posting"
+    },
+    {
+      "query": "GuardDuty finding leaked access key",
+      "expected": "aws-security-incident-response"
+    },
+    {
+      "query": "Security Hub finding exception",
+      "expected": "aws-security-posture"
+    },
+    {
+      "query": "who owns this IP address and is it malicious",
+      "expected": "security-investigation"
+    },
+    {
+      "query": "disposable script to try a state machine",
+      "expected": "throwaway-prototype"
+    },
+    {
+      "query": "build an MCP server",
+      "expected": "mcp-development"
+    },
+    {
+      "query": "turborepo setup with shared packages",
+      "expected": "monorepo-strategy"
+    },
+    {
+      "query": "production is down",
+      "expected": "incident-response"
+    },
+    {
+      "query": "chat UI with streaming and citations",
+      "expected": "ai-interface-design"
+    },
+    {
+      "query": "prioritize roadmap",
+      "expected": "product-management"
+    }
+  ],
+  "hook": {
+    "purpose": "Portuguese prompts for hook mode. The threshold and its length scaling were chosen with these cases. 'installed' fixes the skills treated as already installed, so profile changes do not alter the test.",
+    "suggest": [
+      {
+        "prompt": "cria uma issue no jira pra isso",
+        "expected": "atlassian-acli"
+      },
+      {
+        "prompt": "faz um diagrama da infra na aws",
+        "expected": "architecture-diagrams"
+      },
+      {
+        "prompt": "o pod ta em crashloop, olha os logs no cluster",
+        "expected": "kubectl-workflows"
+      },
+      {
+        "prompt": "o upgrade do helm travou em pending",
+        "expected": "helm-workflows"
+      },
+      {
+        "prompt": "minha conta da aws veio cara, onde da pra cortar custo?",
+        "expected": "cost-optimization-aws"
+      },
+      {
+        "prompt": "faz um backup do rds e testa o restore",
+        "expected": "disaster-recovery"
+      },
+      {
+        "prompt": "cria um servidor mcp pra consultar minhas faturas",
+        "expected": "mcp-development"
+      },
+      {
+        "prompt": "o pipeline do gitlab ta rodando duas vezes",
+        "expected": "gitlab-ci-workflows"
+      },
+      {
+        "prompt": "arruma o workflow do github actions que ta lento",
+        "expected": "github-actions-workflows"
+      },
+      {
+        "prompt": "meu site nao aparece no google",
+        "expected": "web-discoverability"
+      },
+      {
+        "prompt": "escreve um artigo pro blog sobre skills",
+        "expected": "blog-posting"
+      },
+      {
+        "prompt": "edita esse video e poe legenda",
+        "expected": "content-production"
+      },
+      {
+        "prompt": "quero definir slo e alertas da api",
+        "expected": "observability"
+      },
+      {
+        "prompt": "me explica como esse modulo funciona antes de mexer",
+        "expected": "zoom-out"
+      },
+      {
+        "prompt": "a api ta lenta, mede e melhora",
+        "expected": "performance-optimization"
+      },
+      {
+        "prompt": "registra essa decisao de usar kafka num adr",
+        "expected": "architecture-decision-records"
+      },
+      {
+        "prompt": "cria um AGENTS.md enxuto pra esse repo",
+        "expected": "project-rules-file"
+      },
+      {
+        "prompt": "continua a conversa do claude aqui no codex",
+        "expected": "codex-claude-resume"
+      },
+      {
+        "prompt": "extrai a tabela dessa pagina html",
+        "expected": "ax"
+      },
+      {
+        "prompt": "tem um finding critico no security hub, vale excecao?",
+        "expected": "aws-security-posture"
+      },
+      {
+        "prompt": "diminui o tamanho dessa imagem docker",
+        "expected": "container-image-hardening"
+      },
+      {
+        "prompt": "cria um template de software no backstage",
+        "expected": "backstage-scaffolder-architect"
+      },
+      {
+        "prompt": "estou com um problema no cluster de homologacao desde ontem a noite. o time subiu uma versao nova do servico e agora os pods ficam reiniciando. ja olhei por cima e nao achei nada obvio. quero que voce use o kubectl com cuidado, sem apagar nada, veja os eventos e os logs do pod que esta em crashloop e me diga a causa provavel antes de qualquer mudanca",
+        "expected": "kubectl-workflows"
+      },
+      {
+        "prompt": "temos uma tabela de pedidos no postgres com uns duzentos milhoes de linhas e preciso fazer uma migracao de schema: trocar o tipo de uma coluna e colocar not null. o sistema nao pode parar, porque vende o dia inteiro. pensa num plano em etapas com backfill e me explica o risco de lock em cada uma antes de escrever qualquer coisa",
+        "expected": "database-migrations"
+      },
+      {
+        "prompt": "a fatura da aws desse mes veio quase o dobro da anterior e meu chefe quer explicacao ate sexta. nao mudamos nada grande que eu lembre, so um ambiente novo de teste. quero descobrir o que esta ocioso, o que da pra reduzir de tamanho e se vale savings plans. pode olhar tudo em modo leitura e montar um resumo do custo por servico",
+        "expected": "cost-optimization-aws"
+      }
+    ],
+    "silent": [
+      "ok pode seguir",
+      "qual a capital da australia?",
+      "publique as alterações",
+      "quanto da 340 dividido por 7",
+      "obrigado, ficou otimo",
+      "traduz isso pro ingles: bom dia",
+      "pode, atualize",
+      "que horas sao em toquio",
+      "continue",
+      "qual a diferenca entre tcp e udp?",
+      "apaga o arquivo temporario que voce criou",
+      "roda de novo",
+      "nao entendi, resume",
+      "abre o pr",
+      "commita isso",
+      "Delegated task completed. The update finished on the other machine. Clone moved from c298d93 to a810a55 with a fast-forward pull, tree clean before and after. New link created for one skill, three copies updated, all roots verified, script exits 0. New sessions are needed to see the changes. Nothing else was touched and the previous state can be restored with the rollback identifier printed above.",
+      "deu esse erro aqui: Traceback (most recent call last): File \"/app/main.py\", line 42, in module: run(load(sys.argv[1])) File \"/app/main.py\", line 17, in load: return json.loads(open(path).read()) json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0). o arquivo existe e tem conteudo, abri no editor e parece normal, mas toda vez que rodo da isso, ja tentei com outro arquivo e da a mesma coisa. arruma pra mim por favor",
+      "gostei do resultado, mas quero que voce mude algumas coisas: a primeira parte ficou longa demais, tira a repeticao do segundo paragrafo, deixa os nomes como estavam antes, nao mexe na ordem dos itens e me mostra o antes e depois. se tiver duvida pergunta, mas prefiro que voce decida sozinho o que for pequeno. depois que terminar me avisa e a gente ve o resto amanha com calma, porque hoje ja esta tarde"
+    ],
+    "installed": [
+      "search-skill-catalog",
+      "llm-coding-discipline",
+      "investigate-before-editing",
+      "verification-before-completion",
+      "diagnose",
+      "test-driven-development",
+      "code-review",
+      "receiving-code-review",
+      "git-hygiene",
+      "gh-cli-workflows",
+      "pr-workflow",
+      "pr-followup",
+      "frontend-design",
+      "frontend-development",
+      "awscli-workflows",
+      "terraform-iac-expert",
+      "deploy-safety",
+      "pass-cli-secrets",
+      "security-audit",
+      "security-investigation",
+      "incident-response",
+      "incident-triage",
+      "natural-writing"
+    ]
+  }
+}

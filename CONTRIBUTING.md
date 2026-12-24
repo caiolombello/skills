@@ -123,7 +123,7 @@ See [`skill-creator-opencode/SMOKE-AUDIT-2026-05-10.md`](./skill-creator-opencod
 ## Install manifests (do not reintroduce bulk install)
 
 - [`install-manifests/codex-keep.txt`](./install-manifests/codex-keep.txt) — **public always-on** subset.
-- [`install-manifests/codex-on-demand.txt`](./install-manifests/codex-on-demand.txt) — situational skills, install only when the domain is active.
+- [`install-manifests/codex-on-demand.txt`](./install-manifests/codex-on-demand.txt) — everything else; `search-skill-catalog` finds these when a task needs them.
 - `install-manifests/codex-keep.local.txt` — **gitignored** private/company skills (example: branded client docs). Never put generic skills only there.
 
 **Codex / Gemini shared path:** install into `~/.agents/skills/<name>` → this repo.  
