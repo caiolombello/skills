@@ -9,6 +9,7 @@ throwaway-prototype
 github-actions-workflows
 container-image-hardening
 database-migrations
+sql-safety-and-tuning
 cost-optimization-aws
 observability
 spec-first-planning
